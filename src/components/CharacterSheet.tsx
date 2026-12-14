@@ -115,6 +115,7 @@ import SectionNav from "./SectionNav";
 import Modal from "./Modal";
 import { applyUpdates, autoRepair, pendingUpdates } from "../characterMigrations";
 import HealthBar from "./HealthBar";
+import FeatureCounters from "./FeatureCounters";
 import ConcentrationBar from "./ConcentrationBar";
 import { DefenseBox, InitiativeBox, ProficiencyBonusBox, SpeedBaseBox } from "./StatBoxes";
 import {
@@ -1321,6 +1322,7 @@ export default function CharacterSheet({ initial, onBack }: Props) {
           Long Rest
         </button>
       </div>
+      <FeatureCounters character={character} onUpdateResource={handleUpdateResource} />
       {focusView !== "roleplay" && <ConcentrationBar character={character} update={update} />}
 
       <div className="sheet-stat-row">

@@ -77,6 +77,7 @@ Catalog files (`weapons.ts`, `armor.ts`, `feats.ts`, `species.ts`, `archetypeDet
 - HP and hit dice: `hp.ts` (damage takes temp HP first; healing stops at Max HP and never becomes temp HP; hit dice text may hold several pools, "3d10 + 2d6", for multiclassing, which the level engine then leaves alone). UI: `HealthBar.tsx` (damage/heal amount box, Temp HP bar, tap the bar for the HP & Hit Dice popup, the only place those fields are edited) and `ShortRestDialog.tsx` (spend dice; long rest returns all of them, the user's rule, not the book's half). `maxHp` is labelled "Rolled HP total": Con and feature bonuses are added on top by `effectiveMaxHp`.
 - Force and Tech point bars: `PointBar` in `HealthBar.tsx`, under Temp HP, shown only when the character has points. Spend and regain only; maximums are still edited in the Powers section. Tech uses `effectiveTechPointMax`.
 - Death saves live in `HealthBar.tsx` (not the Combat tab), shown only at 0 HP; any HP above 0 clears them.
+- Feature counters: `FeatureCounters.tsx`, under the rest buttons in every focus view; one tap-to-use card per `applicableClassResources` entry. The Class Features cards edit the same `classResources`.
 - Power info boxes: `findPowerEntry`/`powerInfoLines` in `pickerCatalogs.ts` match names ignoring case and punctuation and try the other Force/Tech list.
 
 ## Testing workflow
