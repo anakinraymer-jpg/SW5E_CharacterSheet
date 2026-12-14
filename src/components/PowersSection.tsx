@@ -162,7 +162,7 @@ export default function PowersSection({
       <>
       {multiclassMaxPowerText(character) && (
         <p className="section-hint">
-          Two classes: highest power level you can cast is {multiclassMaxPowerText(character)}. Pick known powers from
+          Multiclass: highest power level you can cast is {multiclassMaxPowerText(character)}. Pick known powers from
           each class's own limits.
         </p>
       )}

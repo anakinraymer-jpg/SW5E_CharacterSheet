@@ -562,7 +562,7 @@ export default function ClassFeaturesSection({
 
       {views.map((view, i) => {
         const classEntry = CLASSES_CATALOG.find((c) => c.name === view.classAppliedName);
-        const grant = i === 1 ? MULTICLASS_GRANTS[view.classAppliedName] : undefined;
+        const grant = i > 0 ? MULTICLASS_GRANTS[view.classAppliedName] : undefined;
         return (
           <Fragment key={view.classAppliedName || i}>
             {full && classEntry && (

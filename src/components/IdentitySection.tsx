@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import type { Character } from "../types";
 import { ARCHETYPES, ALIGNMENTS, SIZES } from "../data/sw5eData";
 import {
@@ -22,11 +23,10 @@ interface Props {
   update: <K extends keyof Character>(key: K, value: Character[K]) => void;
   onSpeciesCommit: (value: string) => void;
   onClassCommit: (value: string) => void;
-  onArchetypeCommit: (value: string, slot?: 0 | 1) => void;
-  onSecondClassPick: (name: string) => void;
-  onSecondLevel: (level: number) => void;
-  onPrimaryLevel: (level: number) => void;
-  onRemoveSecondClass: () => void;
+  onArchetypeCommit: (value: string, slot?: number) => void;
+  onLevelUp: () => void;
+  onClassLevel: (slot: number, level: number) => void;
+  onRemoveClass: (slot: number) => void;
   onBackgroundCommit: (value: string) => void;
   archetypeOptions: string[];
   collapsed: boolean;
@@ -39,10 +39,9 @@ export default function IdentitySection({
   onSpeciesCommit,
   onClassCommit,
   onArchetypeCommit,
-  onSecondClassPick,
-  onSecondLevel,
-  onPrimaryLevel,
-  onRemoveSecondClass,
+  onLevelUp,
+  onClassLevel,
+  onRemoveClass,
   onBackgroundCommit,
   archetypeOptions,
   collapsed,
@@ -52,7 +51,8 @@ export default function IdentitySection({
     character.classAppliedName,
     archetypeOptions.length > 0 ? archetypeOptions : ARCHETYPES
   );
-  const second = character.secondClass;
+  const extras = character.extraClasses ?? [];
+  const multi = extras.length > 0;
   return (
     <section className="sheet-section identity-section">
       <SectionHeader title="Character" collapsed={collapsed} onToggle={onToggleSection} />
@@ -128,76 +128,72 @@ export default function IdentitySection({
         </div>
 
         <div className="field">
-          <label htmlFor="level">{second ? `${character.classAppliedName} Level` : "Level"}</label>
+          <label htmlFor="level">{multi ? `${character.classAppliedName} Level` : "Level"}</label>
           <NumberInput
             emptyValue={1}
             id="level"
             min={1}
-            max={second ? 20 - second.level : 20}
+            max={20}
             value={primaryLevel(character)}
             onValue={(n) => {
               if (n < 1 || n > 20) return;
-              if (second) onPrimaryLevel(n);
+              if (multi) onClassLevel(0, n);
               else update("level", n);
             }}
           />
         </div>
 
-        {second ? (
-          <>
+        {extras.map((extra, i) => (
+          <Fragment key={extra.classAppliedName}>
             <div className="field">
-              <label htmlFor="second-class">Second Class</label>
-              <div className="second-class-row">
-                <input id="second-class" type="text" value={second.characterClass} readOnly />
-                <button type="button" className="btn btn-secondary btn-small" onClick={onRemoveSecondClass}>
+              <label htmlFor={`class-${i + 1}`}>Class {i + 2}</label>
+              <div className="extra-class-row">
+                <input id={`class-${i + 1}`} type="text" value={extra.characterClass} readOnly />
+                <button type="button" className="btn btn-secondary btn-small" onClick={() => onRemoveClass(i + 1)}>
                   Remove
                 </button>
               </div>
             </div>
             <div className="field">
-              <label htmlFor="second-archetype">{second.classAppliedName} Archetype</label>
+              <label htmlFor={`archetype-${i + 1}`}>{extra.classAppliedName} Archetype</label>
               <PickerField
-                id="second-archetype"
+                id={`archetype-${i + 1}`}
                 title="Choose an archetype"
-                value={second.archetype}
-                options={archetypeOptionsFor(second.classAppliedName, ARCHETYPES)}
+                value={extra.archetype}
+                options={archetypeOptionsFor(extra.classAppliedName, ARCHETYPES)}
                 getDetails={archetypeDetails}
-                onPick={(name) => onArchetypeCommit(name, 1)}
+                onPick={(name) => onArchetypeCommit(name, i + 1)}
               />
             </div>
             <div className="field">
-              <label htmlFor="second-level">{second.classAppliedName} Level</label>
+              <label htmlFor={`level-${i + 1}`}>{extra.classAppliedName} Level</label>
               <NumberInput
                 emptyValue={1}
-                id="second-level"
+                id={`level-${i + 1}`}
                 min={1}
-                max={20 - primaryLevel(character)}
-                value={second.level}
+                max={20}
+                value={extra.level}
                 onValue={(n) => {
-                  if (n >= 1) onSecondLevel(n);
+                  if (n >= 1) onClassLevel(i + 1, n);
                 }}
               />
             </div>
-            <div className="field">
-              <label>Total Level</label>
-              <div className="total-level">{character.level}</div>
-            </div>
-          </>
-        ) : (
-          character.classAppliedName &&
-          character.level < 20 && (
-            <div className="field">
-              <label htmlFor="second-class">Second Class</label>
-              <PickerField
-                id="second-class"
-                title="Add a second class"
-                value=""
-                options={CLASS_OPTIONS.filter((o) => o.name !== character.classAppliedName)}
-                getDetails={classDetails}
-                onPick={onSecondClassPick}
-              />
-            </div>
-          )
+          </Fragment>
+        ))}
+
+        {character.classAppliedName && (
+          <div className="field">
+            <label htmlFor="level-up">{multi ? `Total Level ${character.level}` : "Next Level"}</label>
+            <button
+              type="button"
+              id="level-up"
+              className="btn btn-primary"
+              disabled={character.level >= 20}
+              onClick={onLevelUp}
+            >
+              Level Up
+            </button>
+          </div>
         )}
 
         <div className="field">

@@ -2780,20 +2780,16 @@ button.health-bar-track {
   gap: 4px;
 }
 
-.second-class-row {
+.extra-class-row {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   align-items: center;
 }
 
-.second-class-row input {
-  flex: 1;
+.extra-class-row input {
+  flex: 1 1 7.5em;
   min-width: 0;
-}
-
-.total-level {
-  padding: 8px 0;
-  font-weight: 600;
 }
 
 .multiclass-warning {

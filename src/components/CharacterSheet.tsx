@@ -48,17 +48,17 @@ import {
   recalcArchetypeForLevel,
   recalcClassForLevel,
   recalcMulticlass,
-  applySecondClass,
-  setSecondClassLevel,
-  setPrimaryLevel,
-  removeSecondClass,
+  addClass,
+  levelUp,
+  setClassLevel,
+  removeClass,
   revertArchetype,
   revertAsisAboveLevel,
   revertClass,
 } from "../classLogic";
 import IdentitySection from "./IdentitySection";
-import SecondClassDialog from "./SecondClassDialog";
-import { classViews, classViewOf, slotOfClass, viewForSlot, withSlot, type SlotIndex } from "../multiclass";
+import LevelUpDialog from "./LevelUpDialog";
+import { classViews, classViewOf, isMulticlass, slotOfClass, viewForSlot, withSlot, type SlotIndex } from "../multiclass";
 import AbilityScores from "./AbilityScores";
 import SkillsSection from "./SkillsSection";
 import CombatSection from "./CombatSection";
@@ -158,6 +158,12 @@ interface Props {
   onBack: () => void;
 }
 
+// The catalog entry of each class in slot order, or null if any class isn't in the catalog.
+function classEntries(character: Character): ClassEntry[] | null {
+  const entries = classViews(character).map((v) => CLASSES_CATALOG.find((c) => c.name === v.classAppliedName));
+  return entries.every(Boolean) ? (entries as ClassEntry[]) : null;
+}
+
 export default function CharacterSheet({ initial, onBack }: Props) {
   // Older saves are repaired here (not in the light character list) so the list loads fast.
   const [character, setCharacter] = useState<Character>(() => autoRepair(initial));
@@ -165,7 +171,7 @@ export default function CharacterSheet({ initial, onBack }: Props) {
   const [pendingBackground, setPendingBackground] = useState<BackgroundEntry | null>(null);
   const [pendingBackgroundSelections, setPendingBackgroundSelections] = useState<BackgroundSelections | null>(null);
   const [pendingClass, setPendingClass] = useState<ClassEntry | null>(null);
-  const [pendingSecondClass, setPendingSecondClass] = useState<ClassEntry | null>(null);
+  const [levelUpOpen, setLevelUpOpen] = useState(false);
   const [pendingAsi, setPendingAsi] = useState<{ level: number; className: string } | null>(null);
   const [pendingClassCapstoneFeature, setPendingClassCapstoneFeature] = useState<ClassFeature | null>(null);
   const [pendingArchetypeCapstoneFeature, setPendingArchetypeCapstoneFeature] = useState<ClassFeature | null>(null);
@@ -276,10 +282,12 @@ export default function CharacterSheet({ initial, onBack }: Props) {
     if (entries[0]) {
       setCharacter((prev) => {
         let next = prev;
-        for (const slot of [0, 1] as const) next = withSlot(next, slot, (v) => revertAsisAboveLevel(v, v.level));
-        const [first, second] = classViews(next).map((v) => CLASSES_CATALOG.find((c) => c.name === v.classAppliedName));
-        if (!first) return next;
-        return next.secondClass && second ? recalcMulticlass(next, [first, second]) : recalcClassForLevel(next, first);
+        for (let slot = 0; slot < classViews(prev).length; slot++) {
+          next = withSlot(next, slot, (v) => revertAsisAboveLevel(v, v.level));
+        }
+        const found = classEntries(next);
+        if (!found) return next;
+        return isMulticlass(next) ? recalcMulticlass(next, found) : recalcClassForLevel(next, found[0]);
       });
     }
 
@@ -306,7 +314,7 @@ export default function CharacterSheet({ initial, onBack }: Props) {
       const archetypeEntry = ARCHETYPES_CATALOG.find((a) => a.name === view.archetypeAppliedName);
       if (!archetypeEntry) return;
       setCharacter((prev) =>
-        withSlot(prev, i as SlotIndex, (v) =>
+        withSlot(prev, i, (v) =>
           recalcArchetypeFeatureChoices(recalcArchetypeForLevel(v, archetypeEntry), archetypeEntry)
         )
       );
@@ -334,10 +342,10 @@ export default function CharacterSheet({ initial, onBack }: Props) {
     character.speciesAppliedName,
     character.abilities,
     character.forceCastingAbility,
-    character.secondClass?.level,
-    character.secondClass?.classAppliedName,
-    character.secondClass?.archetypeAppliedName,
-    character.secondClass?.asiChoices,
+    // Anything about an extra class that changes what its rules give.
+    (character.extraClasses ?? [])
+      .map((s) => `${s.level}|${s.classAppliedName}|${s.archetypeAppliedName}|${Object.keys(s.asiChoices)}`)
+      .join(),
     hasBendu,
   ]);
 
@@ -450,8 +458,8 @@ export default function CharacterSheet({ initial, onBack }: Props) {
 
   function handleClassCommit(value: string) {
     const match = CLASSES_CATALOG.find((c) => c.name.toLowerCase() === value.trim().toLowerCase());
-    // With a second class, the first can't be cleared or changed into it: put the name back.
-    if (character.secondClass && (!match || match.name === character.secondClass.classAppliedName)) {
+    // Multiclassed, the first class can't be cleared or changed into another one already taken.
+    if (isMulticlass(character) && (!match || character.extraClasses!.some((s) => s.classAppliedName === match.name))) {
       update("characterClass", character.classAppliedName);
       return;
     }
@@ -501,29 +509,23 @@ export default function CharacterSheet({ initial, onBack }: Props) {
     setCharacter((prev) => withSlot(prev, slot, (v) => applyArchetype(v, match)));
   }
 
-  function handleSecondClassPick(name: string) {
-    const match = CLASSES_CATALOG.find((c) => c.name.toLowerCase() === name.trim().toLowerCase());
-    if (match && match.name !== character.classAppliedName) setPendingSecondClass(match);
+  function handleRemoveClass(slot: SlotIndex) {
+    const entries = classEntries(character);
+    if (!entries?.[slot]) return;
+    if (!window.confirm(`Remove ${entries[slot].name} and its levels from this character?`)) return;
+    setCharacter((prev) => removeClass(prev, slot, entries));
   }
 
-  function handleRemoveSecondClass() {
-    const primary = CLASSES_CATALOG.find((c) => c.name === character.classAppliedName);
-    const second = CLASSES_CATALOG.find((c) => c.name === character.secondClass?.classAppliedName);
-    if (!primary || !second) return;
-    if (!window.confirm(`Remove ${second.name} and its levels from this character?`)) return;
-    setCharacter((prev) => removeSecondClass(prev, primary, second));
-  }
-
-  function handleSecondLevel(level: number) {
-    const second = CLASSES_CATALOG.find((c) => c.name === character.secondClass?.classAppliedName);
-    if (second) setCharacter((prev) => setSecondClassLevel(prev, level, second.hitDie));
+  function handleClassLevel(slot: SlotIndex, level: number) {
+    const entry = classEntries(character)?.[slot];
+    if (entry) setCharacter((prev) => setClassLevel(prev, slot, level, entry.hitDie));
   }
 
   // Which class (by slot) an archetype feature belongs to.
   function archetypeViewFor(feature: ClassFeature): { slot: SlotIndex; entry: ArchetypeEntry } | null {
     for (const [i, view] of classViews(character).entries()) {
       const entry = ARCHETYPES_CATALOG.find((a) => a.name === view.archetypeAppliedName);
-      if (entry?.features.some((f) => f.name === feature.name)) return { slot: i as SlotIndex, entry };
+      if (entry?.features.some((f) => f.name === feature.name)) return { slot: i, entry };
     }
     return null;
   }
@@ -558,7 +560,7 @@ export default function CharacterSheet({ initial, onBack }: Props) {
     for (const [i, view] of classViews(character).entries()) {
       const classEntry = CLASSES_CATALOG.find((c) => c.name === view.classAppliedName);
       if (!classEntry?.features.some((f) => f === pendingClassCapstoneFeature)) continue;
-      setCharacter((prev) => withSlot(prev, i as SlotIndex, (v) => applyClassCapstoneChoice(v, classEntry, picks)));
+      setCharacter((prev) => withSlot(prev, i, (v) => applyClassCapstoneChoice(v, classEntry, picks)));
     }
     setPendingClassCapstoneFeature(null);
   }
@@ -1168,10 +1170,9 @@ export default function CharacterSheet({ initial, onBack }: Props) {
     onArchetypeCommit: handleArchetypeCommit,
     onBackgroundCommit: handleBackgroundCommit,
     archetypeOptions: currentClassArchetypes.map((a) => a.name),
-    onSecondClassPick: handleSecondClassPick,
-    onSecondLevel: handleSecondLevel,
-    onPrimaryLevel: (n: number) => setCharacter((prev) => setPrimaryLevel(prev, n)),
-    onRemoveSecondClass: handleRemoveSecondClass,
+    onLevelUp: () => setLevelUpOpen(true),
+    onClassLevel: handleClassLevel,
+    onRemoveClass: handleRemoveClass,
   };
 
   const SIMPLE_TITLES: Record<string, string> = {
@@ -1538,14 +1539,17 @@ export default function CharacterSheet({ initial, onBack }: Props) {
         />
       )}
 
-      {pendingSecondClass && (
-        <SecondClassDialog
-          classEntry={pendingSecondClass}
+      {levelUpOpen && (
+        <LevelUpDialog
           character={character}
-          onCancel={() => setPendingSecondClass(null)}
-          onConfirm={(selections) => {
-            setCharacter((prev) => applySecondClass(prev, pendingSecondClass, selections));
-            setPendingSecondClass(null);
+          onCancel={() => setLevelUpOpen(false)}
+          onLevelUp={(slot, hpGain) => {
+            setCharacter((prev) => levelUp(prev, slot, hpGain));
+            setLevelUpOpen(false);
+          }}
+          onAddClass={(entry, selections, hpGain) => {
+            setCharacter((prev) => addClass(prev, entry, selections, hpGain));
+            setLevelUpOpen(false);
           }}
         />
       )}

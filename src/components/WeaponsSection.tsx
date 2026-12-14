@@ -55,11 +55,14 @@ function classProficientWithType(weaponType: string, label: string): boolean {
   return false;
 }
 
-function defaultProficient(className: string, entry: WeaponCatalogEntry, secondName = ""): boolean {
+function defaultProficient(className: string, entry: WeaponCatalogEntry, extraNames: string[] = []): boolean {
   if (entry.name === "Unarmed Strike") return true; // everyone is always proficient with unarmed strikes
   const classEntry = CLASSES_CATALOG.find((c) => c.name === className);
-  // A second class gives its shorter multiclass list.
-  const labels = [...(classEntry?.weaponProficiencies ?? []), ...(MULTICLASS_GRANTS[secondName]?.weapons ?? [])];
+  // Extra classes give their shorter multiclass lists.
+  const labels = [
+    ...(classEntry?.weaponProficiencies ?? []),
+    ...extraNames.flatMap((name) => MULTICLASS_GRANTS[name]?.weapons ?? []),
+  ];
   return labels.some((wp) => classProficientWithType(entry.type, wp.label));
 }
 
@@ -73,7 +76,11 @@ export function catalogWeaponPatch(character: Character, name: string): Partial<
     damage: known.damage,
     weight: known.weight,
     range: extractRange(known.property),
-    proficient: defaultProficient(character.classAppliedName, known, character.secondClass?.classAppliedName),
+    proficient: defaultProficient(
+      character.classAppliedName,
+      known,
+      character.extraClasses?.map((s) => s.classAppliedName)
+    ),
     ...(ammoType ? { ammoType } : {}),
   };
 }

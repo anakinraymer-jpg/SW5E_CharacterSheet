@@ -1,9 +1,10 @@
 // Multiclassing (PHB chapter 6). `character.level` stays the TOTAL level (proficiency bonus, Con HP,
-// species traits). The first class lives in the ordinary class fields; the second in `secondClass`.
+// species traits). The first class lives in the ordinary class fields; the rest in `extraClasses`.
+// Slot 0 is the first class, slot 1 onward are the extra ones. Each class can be taken only once.
 //
 // Class rules are written for a single class, so they run on a "class view": a copy of the character
-// whose class fields and level belong to one of the two classes. A view has no `secondClass`; the
-// other class is kept in `otherClass` so shared proficiencies aren't revoked. No data imports here:
+// whose class fields and level belong to one of its classes. A view has no `extraClasses`; the other
+// classes are kept in `otherClasses` so shared proficiencies aren't revoked. No data imports here:
 // storage and the character list may use this file.
 
 import type { AbilityKey, Character, ClassSlot } from "./types";
@@ -68,23 +69,29 @@ function takeSlot(c: Character, level: number): ClassSlot {
   return slot as unknown as ClassSlot;
 }
 
-export type SlotIndex = 0 | 1;
+export type SlotIndex = number;
+
+export function isMulticlass(c: Character): boolean {
+  return Boolean(c.extraClasses?.length);
+}
 
 export function primaryLevel(c: Character): number {
-  return c.secondClass ? Math.max(1, c.level - c.secondClass.level) : c.level;
+  const extra = (c.extraClasses ?? []).reduce((n, s) => n + s.level, 0);
+  return extra ? Math.max(1, c.level - extra) : c.level;
+}
+
+function allSlots(c: Character): ClassSlot[] {
+  return [takeSlot(c, primaryLevel(c)), ...(c.extraClasses ?? [])];
 }
 
 function viewOf(c: Character, slot: SlotIndex): Character {
-  const second = c.secondClass!;
-  if (slot === 0) {
-    return { ...c, level: primaryLevel(c), secondClass: undefined, otherClass: second };
-  }
-  return { ...c, ...second, level: second.level, secondClass: undefined, otherClass: takeSlot(c, primaryLevel(c)) };
+  const slots = allSlots(c);
+  return { ...c, ...slots[slot], extraClasses: undefined, otherClasses: slots.filter((_, i) => i !== slot) };
 }
 
 // One view per class (just the character itself when single-classed). Read-only use.
 export function classViews(c: Character): Character[] {
-  return c.secondClass ? [viewOf(c, 0), viewOf(c, 1)] : [c];
+  return isMulticlass(c) ? allSlots(c).map((_, i) => viewOf(c, i)) : [c];
 }
 
 export function classViewOf(c: Character, className: string): Character | undefined {
@@ -97,22 +104,22 @@ export function classLevel(c: Character, className: string): number {
 }
 
 export function slotOfClass(c: Character, className: string): SlotIndex {
-  return c.secondClass?.classAppliedName === className ? 1 : 0;
+  return 1 + (c.extraClasses ?? []).findIndex((s) => s.classAppliedName === className);
 }
 
 export function viewForSlot(c: Character, slot: SlotIndex): Character {
-  return c.secondClass ? viewOf(c, slot) : c;
+  return isMulticlass(c) ? viewOf(c, slot) : c;
 }
 
 // Runs a single-class rule on one class and writes the result back. Returns `c` itself when the
 // rule changed nothing.
 export function withSlot(c: Character, slot: SlotIndex, fn: (view: Character) => Character): Character {
-  if (!c.secondClass) return slot === 0 ? fn(c) : c;
+  if (!isMulticlass(c)) return slot === 0 ? fn(c) : c;
   const view = viewOf(c, slot);
   const out = fn(view);
   if (out === view) return c;
   if (slot === 0) {
-    return { ...out, level: c.level, secondClass: c.secondClass, otherClass: undefined };
+    return { ...out, level: c.level, extraClasses: c.extraClasses, otherClasses: undefined };
   }
   const primary = takeSlot(c, primaryLevel(c)) as unknown as Record<string, unknown>;
   const restored = { ...out } as unknown as Record<string, unknown>;
@@ -120,14 +127,16 @@ export function withSlot(c: Character, slot: SlotIndex, fn: (view: Character) =>
   return {
     ...(restored as unknown as Character),
     level: c.level,
-    secondClass: takeSlot(out, c.secondClass.level),
-    otherClass: undefined,
+    extraClasses: c.extraClasses!.map((s, i) => (i === slot - 1 ? takeSlot(out, s.level) : s)),
+    otherClasses: undefined,
   };
 }
 
 export function classSummary(c: Character): string {
-  if (!c.secondClass) return c.characterClass;
-  return `${c.characterClass} ${primaryLevel(c)} / ${c.secondClass.characterClass} ${c.secondClass.level}`;
+  if (!isMulticlass(c)) return c.characterClass;
+  return allSlots(c)
+    .map((s) => `${s.characterClass} ${s.level}`)
+    .join(" / ");
 }
 
 // --- Multiclass rules tables (PHB chapter 6) ---
@@ -197,9 +206,9 @@ const CASTER_CLASSES: Record<string, { type: "Force" | "Tech"; max: number }> = 
 
 const ORDINAL = ["", "1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th"];
 
-// "Force 3rd, Tech 1st" for a two-class character with any casting class; "" otherwise.
+// "Force 3rd, Tech 1st" for a multiclassed character with any casting class; "" otherwise.
 export function multiclassMaxPowerText(c: Character): string {
-  if (!c.secondClass) return "";
+  if (!isMulticlass(c)) return "";
   return (["Force", "Tech"] as const)
     .map((type) => {
       const sum = classViews(c).reduce((n, v) => {
