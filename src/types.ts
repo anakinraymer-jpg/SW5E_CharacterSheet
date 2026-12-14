@@ -1,3 +1,4 @@
+import type { Starship } from "./starship";
 export type AbilityKey = "str" | "dex" | "con" | "int" | "wis" | "cha";
 
 export interface AbilityScores {
@@ -678,6 +679,8 @@ export interface Character {
   vision: string;
   weapons: Weapon[];
   combatFeatures: CombatFeature[];
+
+  starship?: Starship; // the ship this character keeps, on its own page of the sheet
 
   // Force / Tech
   forcePoints: { current: number; max: number };

@@ -123,6 +123,7 @@ import Modal from "./Modal";
 import { applyUpdates, autoRepair, pendingUpdates } from "../characterMigrations";
 import HealthBar from "./HealthBar";
 import FeatureCounters from "./FeatureCounters";
+import StarshipPage from "./StarshipPage";
 import ConcentrationBar from "./ConcentrationBar";
 import { DefenseBox, InitiativeBox, ProficiencyBonusBox, SpeedBaseBox } from "./StatBoxes";
 import {
@@ -195,6 +196,7 @@ export default function CharacterSheet({ initial, onBack }: Props) {
     }
   });
   // Focus view: show only combat-relevant or only roleplay-relevant sections (persisted per device).
+  const [page, setPage] = useState<"sheet" | "ship">("sheet");
   const [focusView, setFocusView] = useState<FocusView>(() => {
     try {
       const v = localStorage.getItem("sw5e-focus-view");
@@ -1309,7 +1311,22 @@ export default function CharacterSheet({ initial, onBack }: Props) {
         <button className="btn btn-secondary" onClick={onBack}>
           &larr; Back to Characters
         </button>
+        <div className="focus-toggle" role="group" aria-label="Sheet page">
+          {(["sheet", "ship"] as const).map((p) => (
+            <button
+              key={p}
+              type="button"
+              aria-pressed={page === p}
+              className={`btn ${page === p ? "btn-primary" : "btn-secondary"}`}
+              onClick={() => setPage(p)}
+            >
+              {p === "sheet" ? "Character" : "Starship"}
+            </button>
+          ))}
+        </div>
         <div className="sheet-toolbar-right">
+          {page === "sheet" && (
+          <>
           <button
             type="button"
             role="switch"
@@ -1344,6 +1361,8 @@ export default function CharacterSheet({ initial, onBack }: Props) {
           >
             {editLayout ? "Done Editing" : "Edit Layout"}
           </button>
+          </>
+          )}
           <button className="btn btn-secondary" onClick={() => exportCharacter(character)}>
             Export JSON
           </button>
@@ -1361,6 +1380,10 @@ export default function CharacterSheet({ initial, onBack }: Props) {
         </div>
       )}
 
+      {page === "ship" ? (
+        <StarshipPage starship={character.starship} onChange={(ship) => update("starship", ship)} />
+      ) : (
+      <>
       <SectionNav items={navItems} onJump={jumpToSection} />
 
       <div data-nav-anchor="identity">
@@ -1438,6 +1461,8 @@ export default function CharacterSheet({ initial, onBack }: Props) {
             </SectionBlock>
           ))}
       </div>
+      </>
+      )}
 
       {simpleMode && openSimple && (
         <SimpleModal title={SIMPLE_TITLES[openSimple] ?? "Edit"} onClose={() => setOpenSimple(null)}>

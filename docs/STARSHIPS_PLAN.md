@@ -1,14 +1,14 @@
 # Starship sheets: build plan
 
-Rules reference: `STARSHIP_RULES_NOTES.md`. Status: planned, not started (2026-12-14).
+Rules reference: `STARSHIP_RULES_NOTES.md`. Status: stage 1 built (2026-12-14). Not deployed.
 
 ## Shape
-- Ships are their own list, separate from characters, stored under a new key (`sw5e-ships`). A crew shares one ship.
+- The ship is its own page inside a character's sheet (the user's choice), stored as `character.starship`. A crew shares one ship, kept on one character.
 - The app is local-only, so one device holds the live ship (captain or GM). Others get copies by export file.
 - Deployment ranks, prestige, maneuvers and ventures live on the character. Hull, shields, dice, power dice and fuel live on the ship.
 - Crew on a ship: pick a character saved on this device, or type a name with proficiency bonus, ability modifiers and ranks.
-- Keep ship data out of the character list's start-up bundle (lazy-load, like `CharacterSheet`).
-- Backups must include ships, and old character-only backups must still import.
+- Keep ship data out of the character list's start-up bundle.
+- Character export and backup carry the ship; the Starship page also exports and imports a ship alone.
 
 ## Data
 - Generate `src/data/starship*.ts` with `scripts/gen-starships.mjs` from the API. Never hand-type catalog text.

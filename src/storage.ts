@@ -140,7 +140,7 @@ export function snoozeBackupReminder(days = 7): void {
   writeTime(SNOOZE_KEY, Date.now() + days * DAY);
 }
 
-function downloadJson(data: unknown, fileName: string): void {
+export function downloadJson(data: unknown, fileName: string): void {
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
