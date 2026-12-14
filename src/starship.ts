@@ -59,7 +59,63 @@ export interface Starship {
   slowedLevel: number;
   fuel: number | null; // null = full
   notes: string;
+  // Stage 2. Missing on ships saved earlier: reactor and coupling then come from the role.
+  reactor?: string;
+  coupling?: string;
+  hyperdrive: string; // class, "" = none
+  weapons: ShipWeapon[];
+  powerDice: Partial<Record<PowerStore, number>>; // dice held in each capacitor
+  gunnerProficiency: number; // 0 without a deployment rank
 }
+
+export interface ShipWeapon {
+  id: string;
+  name: string;
+  mount: "Fixed" | "Turret";
+  ammoType: string;
+  ammo: number;
+  shots: number; // since last cooled
+}
+
+export type PowerStore = "central" | "communications" | "engines" | "shields" | "sensors" | "weapons";
+
+export const REACTORS: Record<string, { recovery: string; fuelUse: number }> = {
+  "Fuel Cell": { recovery: "1", fuelUse: 1 },
+  Ionization: { recovery: "1d2-1", fuelUse: 0.5 },
+  "Power Core": { recovery: "1d2", fuelUse: 1.5 },
+};
+export const COUPLINGS: Record<string, { central: number; system: number }> = {
+  Direct: { central: 4, system: 0 },
+  Distributed: { central: 0, system: 2 },
+  "Hub & Spoke": { central: 2, system: 1 },
+};
+export const POWER_SYSTEMS: PowerStore[] = ["communications", "engines", "shields", "sensors", "weapons"];
+export const HYPERDRIVE_CLASSES = ["0.5", "0.75", "1.0", "1.5", "2", "3", "4", "5", "8", "12", "15"];
+
+// Role Specialization (tier 2) and Role Mastery (tier 4) bonuses that change a number on the sheet.
+interface RoleBonus {
+  attack?: number; // attack rolls and save DCs of ship weapons
+  damage?: number;
+  fly?: number;
+  turn?: number;
+  regenTimes?: number;
+  hullPerDie?: number;
+  fuelTimes?: number;
+}
+const ROLE_BONUSES: Record<string, { tier: number; bonus: RoleBonus }[]> = {
+  "Small/Attack Fighter": [{ tier: 2, bonus: { attack: 1 } }, { tier: 4, bonus: { regenTimes: 2 } }],
+  "Small/Bomber": [{ tier: 2, bonus: { damage: 1 } }],
+  "Small/Superiority Fighter": [{ tier: 2, bonus: { fly: 50 } }, { tier: 4, bonus: { turn: -50 } }],
+  "Medium/Courier": [{ tier: 2, bonus: { fly: 50 } }],
+  "Medium/Gunship": [{ tier: 2, bonus: { damage: 1 } }],
+  "Large/Corvette": [{ tier: 2, bonus: { damage: 1 } }, { tier: 4, bonus: { fly: 50 } }],
+  "Huge/Battleship": [{ tier: 2, bonus: { damage: 1 } }],
+  "Huge/Colonizer": [{ tier: 4, bonus: { fuelTimes: 2 } }],
+  "Huge/Juggernaut": [{ tier: 2, bonus: { hullPerDie: 2 } }],
+  "Gargantuan/Blockade Ship": [{ tier: 4, bonus: { regenTimes: 2 } }],
+  "Gargantuan/Mobile Metropolis": [{ tier: 4, bonus: { fuelTimes: 2 } }],
+  "Gargantuan/Warship": [{ tier: 2, bonus: { damage: 1 } }],
+};
 
 export const SHIP_ABILITIES: ShipAbility[] = ["str", "dex", "con", "int", "wis", "cha"];
 export const SHIP_ABILITY_LABELS: Record<ShipAbility, string> = {
@@ -90,6 +146,8 @@ interface SizeStats {
   cap: number;
   fuel: number;
   fuelCost: number;
+  hardpoint: number; // Fire actions per round = max(1, Str mod) x this
+  reload: number; // ammunition capacity, as a multiple of the listed reload
   cargo: string;
   costMultiplier: number; // refit cost per missing hull die is 100 cr x this
   refitTime: string;
@@ -101,37 +159,37 @@ export const SIZE_STATS: Record<ShipSize, SizeStats> = {
     adjust: { dex: 4, con: -4 }, die: 4, dice: 1, perTier: 1, average: 3, modSlots: 10,
     maxSuites: () => 0, fixedSaves: ["dex", "int"], saveOptions: [], savePicks: 0,
     capAbility: "dex", cap: 24, fuel: 5, fuelCost: 25, cargo: "None", costMultiplier: 0.5,
-    refitTime: "4 hours", crew: null,
+    refitTime: "4 hours", hardpoint: 1, reload: 0.5, crew: null,
   },
   Small: {
     adjust: { dex: 2, con: -2 }, die: 6, dice: 3, perTier: 1, average: 4, modSlots: 20,
     maxSuites: (con) => -1 + con, fixedSaves: ["str", "dex"], saveOptions: [], savePicks: 0,
     capAbility: "dex", cap: 22, fuel: 10, fuelCost: 50, cargo: "2 tons", costMultiplier: 1,
-    refitTime: "8 hours", crew: null,
+    refitTime: "8 hours", hardpoint: 1, reload: 1, crew: null,
   },
   Medium: {
     adjust: {}, die: 8, dice: 5, perTier: 1, average: 5, modSlots: 30,
     maxSuites: (con) => 3 + con, fixedSaves: [], saveOptions: SHIP_ABILITIES, savePicks: 2,
     capAbility: null, cap: 20, fuel: 30, fuelCost: 100, cargo: "25 tons", costMultiplier: 2,
-    refitTime: "1 day", crew: [6, 5, 4, 3, 2, 1, 1, 1, 1],
+    refitTime: "1 day", hardpoint: 1.5, reload: 2, crew: [6, 5, 4, 3, 2, 1, 1, 1, 1],
   },
   Large: {
     adjust: { dex: -2, con: 2 }, die: 10, dice: 7, perTier: 1, average: 6, modSlots: 50,
     maxSuites: (con) => 3 + 2 * con, fixedSaves: ["wis"], saveOptions: ["str", "con"], savePicks: 1,
     capAbility: "con", cap: 22, fuel: 300, fuelCost: 1000, cargo: "500 tons", costMultiplier: 10,
-    refitTime: "3 days", crew: [800, 600, 400, 200, 120, 64, 32, 16, 8],
+    refitTime: "3 days", hardpoint: 2.5, reload: 4, crew: [800, 600, 400, 200, 120, 64, 32, 16, 8],
   },
   Huge: {
     adjust: { dex: -4, con: 4 }, die: 12, dice: 9, perTier: 2, average: 7, modSlots: 60,
     maxSuites: (con) => 6 + 3 * con, fixedSaves: ["wis"], saveOptions: ["str", "con"], savePicks: 1,
     capAbility: "con", cap: 24, fuel: 600, fuelCost: 10000, cargo: "10,000 tons", costMultiplier: 100,
-    refitTime: "1 week", crew: [10000, 8000, 7000, 6000, 5000, 4000, 3000, 2000, 1000],
+    refitTime: "1 week", hardpoint: 2, reload: 1, crew: [10000, 8000, 7000, 6000, 5000, 4000, 3000, 2000, 1000],
   },
   Gargantuan: {
     adjust: { dex: -6, con: 6 }, die: 20, dice: 11, perTier: 2, average: 11, modSlots: 70,
     maxSuites: (con) => 10 + 4 * con, fixedSaves: ["wis"], saveOptions: ["str", "con"], savePicks: 1,
     capAbility: "con", cap: 26, fuel: 1800, fuelCost: 100000, cargo: "200,000 tons", costMultiplier: 1000,
-    refitTime: "1 month", crew: [120000, 100000, 80000, 70000, 60000, 50000, 40000, 30000, 20000, 10000],
+    refitTime: "1 month", hardpoint: 3, reload: 2, crew: [120000, 100000, 80000, 70000, 60000, 50000, 40000, 30000, 20000, 10000],
   },
 };
 
@@ -177,6 +235,10 @@ export function newStarship(): Starship {
     slowedLevel: 0,
     fuel: null,
     notes: "",
+    hyperdrive: "",
+    weapons: [],
+    powerDice: {},
+    gunnerProficiency: 0,
   };
 }
 
@@ -194,6 +256,8 @@ export function normalizeStarship(raw: Partial<Starship>): Starship {
     increases: { ...base.increases, ...raw.increases },
     saveChoice: Array.isArray(ship.saveChoice) ? ship.saveChoice : [],
     conditions: Array.isArray(ship.conditions) ? ship.conditions : [],
+    weapons: Array.isArray(ship.weapons) ? ship.weapons : [],
+    powerDice: { ...ship.powerDice },
   };
 }
 
@@ -216,17 +280,25 @@ export function shipStats(ship: Starship, sizes: ShipSizeData[]) {
   const ac = 10 + Math.min(mods.dex, armor.maxDex) + TIER_AC[ship.tier];
 
   const diceCount = size.dice + ship.tier * size.perTier;
+  const bonus: Required<RoleBonus> = { attack: 0, damage: 0, fly: 0, turn: 0, regenTimes: 1, hullPerDie: 0, fuelTimes: 1 };
+  for (const entry of ROLE_BONUSES[`${ship.size}/${role.name}`] ?? []) {
+    if (ship.tier >= entry.tier) Object.assign(bonus, entry.bonus);
+  }
+  const reactorName = ship.reactor ?? role.reactor;
+  const couplingName = ship.coupling ?? role.coupling;
+  const reactor = REACTORS[reactorName] ?? REACTORS["Fuel Cell"];
+  const coupling = COUPLINGS[couplingName] ?? COUPLINGS.Direct;
   const halved = ship.systemDamage >= 4;
   const half = (n: number) => (halved ? Math.floor(n / 2) : n);
   const dieTotal = (rolled: number | null, abilityMod: number) =>
     Math.max(1, size.die + (rolled ?? (diceCount - 1) * size.average) + diceCount * abilityMod);
 
-  const hullMax = half(dieTotal(ship.hullRolled, mods.con));
+  const hullMax = half(dieTotal(ship.hullRolled, mods.con) + diceCount * bonus.hullPerDie);
   const shield = ship.shields === "None" ? null : SHIELD_STATS[ship.shields];
   const shieldMax = shield ? half(times(dieTotal(ship.shieldRolled, mods.str), shield.capacity)) : 0;
-  const shieldRegen = shield ? half(times(size.die, shield.regen)) : 0;
-  const fly = role.fly + (ship.size === "Small" && role.name === "Superiority Fighter" && ship.tier >= 2 ? 50 : 0);
-  const fuelMax = size.fuel;
+  const shieldRegen = shield ? half(times(size.die, shield.regen) * bonus.regenTimes) : 0;
+  const fly = role.fly + bonus.fly;
+  const fuelMax = size.fuel * bonus.fuelTimes;
   const intMod = mods.int;
 
   return {
@@ -249,7 +321,14 @@ export function shipStats(ship: Starship, sizes: ShipSizeData[]) {
     hullDiceLeft: clamp(diceCount - ship.hullDiceSpent, 0, diceCount),
     shieldDiceLeft: shield ? clamp(diceCount - ship.shieldDiceSpent, 0, diceCount) : 0,
     fly,
-    turn: role.turn,
+    turn: role.turn + bonus.turn,
+    attackBonus: bonus.attack,
+    damageBonus: bonus.damage,
+    reactorName,
+    couplingName,
+    reactor,
+    coupling,
+    fireActions: Math.ceil(Math.max(1, mods.str) * size.hardpoint),
     powerDie: POWER_DIE[ship.tier],
     fuelMax,
     fuel: clamp(ship.fuel ?? fuelMax, 0, fuelMax),
@@ -325,6 +404,11 @@ export function spendShipDie(ship: Starship, stats: ShipStats, kind: "hull" | "s
     currentShields: Math.min(stats.shieldMax, stats.shields + roll),
     shieldDiceSpent: ship.shieldDiceSpent + 1,
   };
+}
+
+// Fills an empty ship's capacitors up to what the coupling can store.
+export function powerCapacity(stats: ShipStats, store: PowerStore): number {
+  return store === "central" ? stats.coupling.central : stats.coupling.system;
 }
 
 // Recharge (1 hour): full shields and half the Shield Dice back.

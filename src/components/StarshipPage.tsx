@@ -26,6 +26,7 @@ import {
 } from "../starship";
 import { downloadJson } from "../storage";
 import NumberInput from "./NumberInput";
+import { ShipEquipment, ShipWeapons } from "./ShipArmament";
 
 interface Props {
   starship: Starship | undefined;
@@ -44,6 +45,8 @@ function withRole(ship: Starship, size: ShipSize, roleName?: string): Starship {
     role: role.name,
     armor: role.armor as ShipArmor,
     shields: role.shields as ShipShields,
+    reactor: role.reactor,
+    coupling: role.coupling,
     saveChoice: size === ship.size ? ship.saveChoice : [],
     currentHull: null,
     currentShields: null,
@@ -131,6 +134,14 @@ export default function StarshipPage({ starship, onChange }: Props) {
 
       <Status ship={ship} stats={stats} onChange={onChange} />
 
+      <Block title="Weapons">
+        <ShipWeapons ship={ship} stats={stats} onChange={onChange} />
+      </Block>
+
+      <Block title="Power and hyperdrive">
+        <ShipEquipment ship={ship} stats={stats} onChange={onChange} />
+      </Block>
+
       <Block title="Abilities and saves">
         <p className="section-hint">
           Assign {STANDARD_ARRAY.join(", ")} (or your point buy). Size and role are added for you. Tier increases used:{" "}
@@ -186,8 +197,6 @@ export default function StarshipPage({ starship, onChange }: Props) {
           <Spec label="Maximum suites" value={String(stats.maxSuites)} />
           <Spec label="Minimum crew" value={stats.minimumCrew === null ? "Pilot only" : stats.minimumCrew.toLocaleString()} />
           <Spec label="Cargo" value={stats.size.cargo} />
-          <Spec label="Reactor" value={stats.role.reactor} />
-          <Spec label="Power coupling" value={stats.role.coupling} />
           <Spec label="Fuel cost per unit" value={`${stats.size.fuelCost.toLocaleString()} cr`} />
         </dl>
         <div className="field-grid">

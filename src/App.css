@@ -2820,6 +2820,10 @@ button.health-bar-track {
 .ship-ability label { display: flex; justify-content: space-between; align-items: center; gap: 0.4rem; font-size: 0.8rem; }
 .ship-ability input { width: 4rem; }
 .ship-feature p { white-space: pre-line; font-size: 0.9rem; }
+.ship-weapon { display: flex; flex-direction: column; gap: 0.35rem; border: 1px solid var(--border); border-radius: 6px; padding: 0.5rem; }
+.ship-weapon p { margin: 0; }
+.ship-subheading { margin: 0.4rem 0 0; font-size: 0.95rem; }
+.ship-power span { min-width: 11rem; }
 .ship-alert { margin: 0; font-weight: 700; color: #ff6b6b; }
 .hull-bar-track .point-bar-fill { background: #3f9d5a; }
 .shield-bar-track .point-bar-fill { background: #2f7fc4; }
