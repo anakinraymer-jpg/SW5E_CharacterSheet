@@ -2,9 +2,9 @@
 // that list) and emits this as dist/sw.js. Installing saves the whole app in one cache; a new
 // deploy gives a new version that waits until the page asks it to take over (the "Update
 // available" banner), so an open sheet never mixes old and new files.
-const VERSION = "52be1042714d";
+const VERSION = "7428895ed7b7";
 const CACHE = `sw5e-app-${VERSION}`;
-const FILES = ["assets/CharacterSheet-BSN3vSF3.js","assets/enhancedItems-B8ESRYYc.js","assets/index-B1SdqeCp.js","assets/index-DADStKMP.css","favicon.svg"];
+const FILES = ["assets/CharacterSheet-H1F7opSQ.js","assets/enhancedItems-B8ESRYYc.js","assets/index-CNZOmMP6.js","assets/index-CpLsC_Ui.css","favicon.svg"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(["./", ...FILES])));
