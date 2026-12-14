@@ -2823,3 +2823,7 @@ button.health-bar-track {
 .ship-alert { margin: 0; font-weight: 700; color: #ff6b6b; }
 .hull-bar-track .point-bar-fill { background: #3f9d5a; }
 .shield-bar-track .point-bar-fill { background: #2f7fc4; }
+
+.fan-notice { margin-top: 2rem; text-align: center; font-size: 0.8rem; opacity: 0.75; }
+.fan-notice p { margin: 0.25rem 0; }
+.fan-notice a { color: inherit; }

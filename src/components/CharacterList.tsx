@@ -129,6 +129,20 @@ export default function CharacterList({
           ))}
         </ul>
       )}
+
+      <footer className="fan-notice">
+        <p>
+          An unofficial fan project, free to use. Not affiliated with or endorsed by Lucasfilm, Disney or Wizards of the
+          Coast. Star Wars and its names belong to their owners.
+        </p>
+        <p>
+          Rules content comes from{" "}
+          <a href="https://sw5e.com" target="_blank" rel="noreferrer">
+            SW5E (sw5e.com)
+          </a>
+          , a fan-made conversion of 5th edition.
+        </p>
+      </footer>
     </div>
   );
 }
