@@ -100,6 +100,7 @@ import CapstoneAbilityDialog from "./CapstoneAbilityDialog";
 import ClassFeaturesSection from "./ClassFeaturesSection";
 import FeatsSection from "./FeatsSection";
 import CustomItemDialog from "./CustomItemDialog";
+import ShortRestDialog from "./ShortRestDialog";
 import { customAbilityTotals } from "../customItems";
 import { syncCustomRegistry } from "../weaponLogic";
 import type { CustomItem } from "../types";
@@ -162,6 +163,7 @@ export default function CharacterSheet({ initial, onBack }: Props) {
   const [pendingFeat, setPendingFeat] = useState<FeatEntry | null>(null);
   // ASI level whose feat is being configured in the feat dialog (cancelling returns to the ASI dialog).
   const [customItemsOpen, setCustomItemsOpen] = useState(false);
+  const [shortRestOpen, setShortRestOpen] = useState(false);
   const [asiFeatLevel, setAsiFeatLevel] = useState<number | null>(null);
   const [pendingArchetypeClass, setPendingArchetypeClass] = useState<ClassEntry | null>(null);
   const [pendingSubChoiceDef, setPendingSubChoiceDef] = useState<{ def: ClassSubChoiceDef; needed: number } | null>(
@@ -557,7 +559,12 @@ export default function CharacterSheet({ initial, onBack }: Props) {
   }
 
   function handleShortRest() {
+    setShortRestOpen(true);
+  }
+
+  function finishShortRest() {
     setCharacter((prev) => applyRest(prev, "short"));
+    setShortRestOpen(false);
   }
 
   function handleLongRest() {
@@ -1464,6 +1471,15 @@ export default function CharacterSheet({ initial, onBack }: Props) {
             update("characterClass", character.classAppliedName);
           }}
           onConfirm={handleClassConfirm}
+        />
+      )}
+
+      {shortRestOpen && (
+        <ShortRestDialog
+          character={character}
+          update={update}
+          onCancel={() => setShortRestOpen(false)}
+          onFinish={finishShortRest}
         />
       )}
 

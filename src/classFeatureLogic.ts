@@ -260,6 +260,7 @@ export function applyRest(character: Character, kind: "short" | "long"): Charact
       modRestChanges: { added: [], removed: [] },
       currentHp: effectiveMaxHp(character),
       tempHp: 0,
+      hitDiceRemaining: character.hitDiceTotal,
       deathSaves: { successes: 0, failures: 0 },
       forcePoints: { ...character.forcePoints, current: character.forcePoints.max },
       // Unstable Engineering's override penalty ends with this rest, so it's left out of the refill.

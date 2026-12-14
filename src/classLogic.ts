@@ -18,6 +18,7 @@ import { effectiveMaxHp, forcePointsAbilityBonus, monkSubstituteAbility } from "
 import { abilityModifier } from "./utils";
 import { revokeSkill, saveGrantedByOther } from "./grantOwnership";
 import { removeFeat } from "./featLogic";
+import { parseHitDicePools } from "./hp";
 import { archetypeSavingThrows } from "./archetypeEffects";
 
 export interface UnarmoredDefenseBonus {
@@ -416,7 +417,9 @@ export function recalcClassForLevel(character: Character, classEntry: ClassEntry
   // their new maximum, so leveling down never leaves more remaining than the new total allows.
   const prevTotal = parseHitDice(character.hitDiceTotal);
   const prevRemaining = parseHitDice(character.hitDiceRemaining);
+  const multiclassDice = parseHitDicePools(character.hitDiceTotal).length > 1;
   const hitDiceRemaining =
+    !multiclassDice &&
     prevTotal && prevRemaining && prevRemaining.sides === classEntry.hitDie
       ? `${Math.max(0, Math.min(level, prevRemaining.count + (level - prevTotal.count)))}d${classEntry.hitDie}`
       : character.hitDiceRemaining;
@@ -446,7 +449,7 @@ export function recalcClassForLevel(character: Character, classEntry: ClassEntry
     ...character,
     savingThrows,
     classLevelSavingThrowsApplied: levelSavingThrows,
-    hitDiceTotal: `${level}d${classEntry.hitDie}`,
+    hitDiceTotal: multiclassDice ? character.hitDiceTotal : `${level}d${classEntry.hitDie}`,
     hitDiceRemaining,
     maxHp,
     maxHpByLevel,

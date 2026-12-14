@@ -2,7 +2,7 @@ import type { Character, EquipmentItem } from "../types";
 import { SKILL_ABILITY } from "../types";
 import type { ArmorCatalogEntry } from "../data/armor";
 import { abilityModifier, armorCatalogMatch, formatModifier, passivePerception, proficiencyBonus } from "../utils";
-import { activeHpBonusSources, activeTravelPaceMultiplier, effectiveMaxHp, extraAttackInfo } from "../classFeatureLogic";
+import { activeTravelPaceMultiplier, extraAttackInfo } from "../classFeatureLogic";
 import { customItemSummary, hasEquipEffects } from "../customItems";
 import { toHitAbilityInfo, weaponDamageDisplay } from "../weaponLogic";
 import { hasFeat } from "../featLogic";
@@ -55,8 +55,6 @@ export default function CombatSection({
   const collapsed = !!collapsedSections["combat"];
   const pb = proficiencyBonus(character.level);
   const travelPaceMultiplier = activeTravelPaceMultiplier(character);
-  const hpBonusSources = activeHpBonusSources(character);
-  const hpBonus = hpBonusSources.reduce((sum, s) => sum + s.amount, 0);
   const extraAttack = extraAttackInfo(character);
   const equippedWeapons = character.weapons.filter((w) => w.equipped);
 
@@ -184,66 +182,6 @@ export default function CombatSection({
             type="text"
             value={character.specialMovement}
             onChange={(e) => update("specialMovement", e.target.value)}
-          />
-        </div>
-      </div>
-
-      <div className="combat-grid">
-        <div className="field">
-          <label htmlFor="hit-dice-total">Hit Dice (Max)</label>
-          <input
-            id="hit-dice-total"
-            type="text"
-            value={character.hitDiceTotal}
-            onChange={(e) => update("hitDiceTotal", e.target.value)}
-          />
-        </div>
-
-        <div className="field">
-          <label htmlFor="hit-dice-remaining">Hit Dice (Remaining)</label>
-          <input
-            id="hit-dice-remaining"
-            type="text"
-            value={character.hitDiceRemaining}
-            onChange={(e) => update("hitDiceRemaining", e.target.value)}
-          />
-        </div>
-      </div>
-
-      <div className="hp-grid">
-        <div className="field">
-          <label htmlFor="max-hp">Max HP</label>
-          <NumberInput
-            id="max-hp"
-            value={character.maxHp}
-            onValue={(n) => update("maxHp", n)}
-          />
-          {hpBonus !== 0 && (
-            <HoverInfo
-              title="Max HP Bonus"
-              lines={[
-                `Effective Max HP: ${effectiveMaxHp(character)} (${character.maxHp} ${hpBonus >= 0 ? "+" : "−"} ${Math.abs(hpBonus)}).`,
-                ...hpBonusSources.map((s) => `${s.label}: ${s.amount >= 0 ? "+" : "−"}${Math.abs(s.amount)}`),
-              ]}
-            >
-              <span className="rage-damage-note">Effective {effectiveMaxHp(character)}</span>
-            </HoverInfo>
-          )}
-        </div>
-        <div className="field">
-          <label htmlFor="current-hp">Current HP</label>
-          <NumberInput
-            id="current-hp"
-            value={character.currentHp}
-            onValue={(n) => update("currentHp", n)}
-          />
-        </div>
-        <div className="field">
-          <label htmlFor="temp-hp">Temp HP</label>
-          <NumberInput
-            id="temp-hp"
-            value={character.tempHp}
-            onValue={(n) => update("tempHp", n)}
           />
         </div>
       </div>
