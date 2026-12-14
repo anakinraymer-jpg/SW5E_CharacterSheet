@@ -29,6 +29,7 @@ import { resolveCrew, type CrewRole } from "../crew";
 import type { Character } from "../types";
 import CrewRoleBlock from "./CrewRole";
 import ShipStations from "./ShipStations";
+import { shipSummary } from "../shipExport";
 import NumberInput from "./NumberInput";
 import { ShipEquipment, ShipWeapons } from "./ShipArmament";
 import ShipModifications from "./ShipModifications";
@@ -262,7 +263,7 @@ export default function StarshipPage({ character, onChange, onCrewChange }: Prop
           <button
             type="button"
             className="btn btn-secondary"
-            onClick={() => downloadJson({ type: FILE_TYPE, ship: { ...ship, crew } }, `${ship.name.trim().replace(/[^a-z0-9]+/gi, "_") || "starship"}.sw5e-ship.json`)}
+            onClick={() => downloadJson({ type: FILE_TYPE, ship: { ...ship, crew }, summary: shipSummary(ship, stats, crew) }, `${ship.name.trim().replace(/[^a-z0-9]+/gi, "_") || "starship"}.sw5e-ship.json`)}
           >
             Export ship
           </button>

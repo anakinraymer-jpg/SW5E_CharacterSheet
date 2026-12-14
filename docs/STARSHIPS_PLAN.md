@@ -1,6 +1,6 @@
 # Starship sheets: build plan
 
-Rules reference: `STARSHIP_RULES_NOTES.md`. Status: stages 1-4 built (2026-12-14). All four are deployed.
+Rules reference: `STARSHIP_RULES_NOTES.md`. Status: stages 1-5 built (2026-12-14). Stages 1-4 are deployed; stage 5's export summary is not yet.
 
 ## Shape
 - The ship is its own page inside a character's sheet (the user's choice), stored as `character.starship`. A crew shares one ship, kept on one character.
@@ -38,7 +38,8 @@ Done when: an existing saved character opens unchanged and can take a rank.
 
 ### 5. Links (later)
 - Galaxy map: travel time (region table x hyperdrive class) and fuel. Blocked from public release until the map data is replaced or permitted.
-- 3D battle map: read size, speed, turning, weapons and shields from the ship export.
+- Done: the export carries a `summary` (`src/shipExport.ts`); SW_Galaxy_Map imports it into a token and counts fuel. Keep those field names stable.
+- 3D battle map: not started as a project; it can read the same `summary`.
 
 ## Stage 3 as planned (built)
 
