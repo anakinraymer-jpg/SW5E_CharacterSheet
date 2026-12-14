@@ -1,6 +1,6 @@
 # Starship sheets: build plan
 
-Rules reference: `STARSHIP_RULES_NOTES.md`. Status: stages 1-5 built (2026-12-14). Stages 1-4 are deployed; stage 5's export summary is not yet.
+Rules reference: `STARSHIP_RULES_NOTES.md`. Status: stages 1-5 built (2026-12-14). All five are deployed.
 
 ## Shape
 - The ship is its own page inside a character's sheet (the user's choice), stored as `character.starship`. A crew shares one ship, kept on one character.
