@@ -11,7 +11,7 @@ import { ARCHETYPES_CATALOG_EC } from "./data/archetypeDetailsEC";
 import { CLASSES_CATALOG } from "./data/classes";
 import { allChosenSubChoiceOptions } from "./classFeatureLogic";
 import { abilityModifier, formatModifier, proficiencyBonus } from "./utils";
-import { equippedCustom, grantedItemPowers } from "./customItems";
+import { chargeKey, equippedCustom, grantedItemPowers } from "./customItems";
 
 const ARCHETYPES_CATALOG: ArchetypeEntry[] = [...ARCHETYPES_CATALOG_PHB, ...ARCHETYPES_CATALOG_EC];
 
@@ -281,7 +281,8 @@ export function availableActiveEffects(c: Character): ActiveEffect[] {
             chips: () => (ab.text ? [ab.text.length > 60 ? `${ab.text.slice(0, 57)}...` : ab.text] : []),
           }
         ),
-        key: `item-${item.id}-${ab.id}`,
+        key: chargeKey(item.id, ab.id),
+        resourceKey: ab.uses ? chargeKey(item.id, ab.id) : undefined,
       });
     }
   }

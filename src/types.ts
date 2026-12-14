@@ -386,6 +386,8 @@ export interface CustomItemAbility {
   active: boolean;
   acBonus?: number;
   speedBonus?: number;
+  uses?: number; // limited uses; 0 or absent = unlimited
+  refresh?: RefreshType; // rest that refills them (Long Rest when absent)
 }
 
 export interface CustomItem {
@@ -582,6 +584,7 @@ export interface Character {
   classGrantedProficiencies: string[];
   classAbilityBonus: AbilityScores;
   asiChoices: Record<number, AbilityKey[]>;
+  itemUsesSpent?: Record<string, number>; // charge key (see itemCharges) -> uses spent since the refilling rest
   itemAbilityBonus?: AbilityScores; // ability points currently added to `abilities` by equipped custom items (reconciled in CharacterSheet)
   asiFeatIds?: Record<number, string>; // ASI level -> id of the CharacterFeat taken instead (that level's asiChoices entry is then []); absent on older saves
   classCapstoneChoice: (AbilityKey | null)[]; // player's pick for each choice-slot of the class's abilityScoreIncrease feature (if any), index-aligned; fixed (single-option) slots auto-fill

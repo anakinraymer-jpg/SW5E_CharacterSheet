@@ -392,7 +392,7 @@ export default function CustomItemDialog({ onClose, onAdd }: Props) {
           <div className="choice-group-label">Abilities</div>
           <p className="section-hint">
             Passive abilities are always on while equipped. Activated ones get an on/off button in Class Features
-            (Stances). AC and speed numbers are optional.
+            (Stances). AC and speed numbers are optional. Set Uses for limited charges (0 means unlimited).
           </p>
           {abilities.map((ab) => (
             <div key={ab.id} className="choice-group">
@@ -430,6 +430,20 @@ export default function CustomItemDialog({ onClose, onAdd }: Props) {
                   Speed (ft)
                   <NumberInput value={ab.speedBonus ?? 0} onValue={(n) => patchAbility(ab.id, { speedBonus: n })} min={-30} max={60} step={5} />
                 </label>
+                <label className="feature-used-toggle">
+                  Uses
+                  <NumberInput value={ab.uses ?? 0} onValue={(n) => patchAbility(ab.id, { uses: n })} min={0} max={20} />
+                </label>
+                {!!ab.uses && (
+                  <select
+                    aria-label="Uses refill on"
+                    value={ab.refresh ?? "Long Rest"}
+                    onChange={(e) => patchAbility(ab.id, { refresh: e.target.value === "Short Rest" ? "Short Rest" : "Long Rest" })}
+                  >
+                    <option value="Long Rest">Refills on long rest</option>
+                    <option value="Short Rest">Refills on short or long rest</option>
+                  </select>
+                )}
               </div>
             </div>
           ))}

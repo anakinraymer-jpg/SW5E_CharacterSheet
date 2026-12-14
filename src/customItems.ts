@@ -102,6 +102,61 @@ export function customSpeedSources(c: Character): { label: string; amount: numbe
   ];
 }
 
+export const chargeKey = (itemId: string, abilityId: string) => `item-${itemId}-${abilityId}`;
+
+export interface ItemCharge {
+  key: string;
+  label: string;
+  item: string;
+  refresh: "Short Rest" | "Long Rest";
+  max: number;
+  current: number;
+}
+
+function chargesOf(c: Character, items: CustomItem[]): ItemCharge[] {
+  const out = new Map<string, ItemCharge>();
+  for (const item of items) {
+    for (const a of item.abilities ?? []) {
+      const max = a.uses ?? 0;
+      if (max <= 0) continue;
+      const key = chargeKey(item.id, a.id);
+      const spent = c.itemUsesSpent?.[key] ?? 0;
+      out.set(key, {
+        key,
+        label: a.name || item.name,
+        item: item.name,
+        refresh: a.refresh === "Short Rest" ? "Short Rest" : "Long Rest",
+        max,
+        current: Math.max(0, max - spent),
+      });
+    }
+  }
+  return [...out.values()];
+}
+
+// Limited-use abilities of equipped items. Two copies of one item share a pool.
+export function itemCharges(c: Character): ItemCharge[] {
+  return chargesOf(c, equippedCustom(c));
+}
+
+export function setItemCharge(c: Character, key: string, current: number): Character {
+  const charge = itemCharges(c).find((x) => x.key === key);
+  if (!charge) return c;
+  const spent = Math.max(0, Math.min(charge.max, charge.max - current));
+  return { ...c, itemUsesSpent: { ...c.itemUsesSpent, [key]: spent } };
+}
+
+// A long rest refills everything; a short rest only short-rest charges, equipped or not.
+export function refillItemCharges(c: Character, kind: "short" | "long"): Record<string, number> {
+  if (kind === "long") return {};
+  const owned = [...c.equipment, ...c.weapons].flatMap((row) => (row.custom ? [row.custom] : []));
+  const spent = { ...c.itemUsesSpent };
+  for (const charge of chargesOf(c, owned)) {
+    if (charge.refresh === "Short Rest") delete spent[charge.key];
+  }
+  return spent;
+}
+
 // Force/Tech attack and save DC bonuses from equipped items, with per-item lines for the breakdown.
 export function customCastingBonus(c: Character) {
   const out = {

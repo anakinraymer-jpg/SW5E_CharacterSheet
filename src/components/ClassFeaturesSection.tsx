@@ -1,4 +1,4 @@
-import { passiveItemAbilities } from "../customItems";
+import { itemCharges, passiveItemAbilities } from "../customItems";
 import type { AbilityKey, Character } from "../types";
 import { BERSERKER_RAGE_DAMAGE_BY_LEVEL } from "../data/classFeatureChoices";
 import { CLASSES_CATALOG } from "../data/classes";
@@ -152,6 +152,8 @@ export default function ClassFeaturesSection({
   const toggles = availableActiveEffects(character);
   const activeKeys = character.activeEffects ?? [];
   function usesFor(resourceKey: string | undefined): { key: string; current: number; max: number } | null {
+    const charge = itemCharges(character).find((c) => c.key === resourceKey);
+    if (charge) return charge;
     const def = resourceKey ? resources.find((r) => r.key === resourceKey) : undefined;
     if (!def) return null;
     const idx = Math.max(1, Math.min(20, character.level || 1)) - 1;

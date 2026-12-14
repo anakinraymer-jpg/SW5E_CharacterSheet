@@ -1,3 +1,4 @@
+import { refillItemCharges } from "./customItems";
 import type {
   AbilityKey,
   Character,
@@ -246,7 +247,7 @@ export function applyRest(character: Character, kind: "short" | "long"): Charact
   );
 
   if (kind === "short") {
-    return restCompanion({ ...character, classResources, combatFeatures, isRaging: false, activeEffects: [], concentratingOn: "" }, "short");
+    return restCompanion({ ...character, classResources, combatFeatures, itemUsesSpent: refillItemCharges(character, "short"), isRaging: false, activeEffects: [], concentratingOn: "" }, "short");
   }
 
   return restCompanion(
@@ -258,6 +259,7 @@ export function applyRest(character: Character, kind: "short" | "long"): Charact
       activeEffects: [],
       concentratingOn: "",
       modRestChanges: { added: [], removed: [] },
+      itemUsesSpent: refillItemCharges(character, "long"),
       currentHp: effectiveMaxHp(character),
       tempHp: 0,
       hitDiceRemaining: character.hitDiceTotal,

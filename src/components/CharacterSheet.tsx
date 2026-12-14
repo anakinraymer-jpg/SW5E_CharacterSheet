@@ -101,7 +101,7 @@ import ClassFeaturesSection from "./ClassFeaturesSection";
 import FeatsSection from "./FeatsSection";
 import CustomItemDialog from "./CustomItemDialog";
 import ShortRestDialog from "./ShortRestDialog";
-import { customAbilityTotals } from "../customItems";
+import { customAbilityTotals, setItemCharge } from "../customItems";
 import { syncCustomRegistry } from "../weaponLogic";
 import type { CustomItem } from "../types";
 import { emptyAbilities0 } from "../types";
@@ -556,7 +556,10 @@ export default function CharacterSheet({ initial, onBack }: Props) {
   }
 
   function handleUpdateResource(key: string, current: number) {
-    setCharacter((prev) => updateClassResource(prev, key, current));
+    // Item ability charges share this handler with class resources.
+    setCharacter((prev) =>
+      key.startsWith("item-") ? setItemCharge(prev, key, current) : updateClassResource(prev, key, current)
+    );
   }
 
   function handleShortRest() {
