@@ -1,3 +1,5 @@
+import { Fragment } from "react";
+import { classViews } from "../multiclass";
 import type { Character } from "../types";
 import { FEATS_CATALOG } from "../data/feats";
 import { buildFeatText } from "../featLogic";
@@ -39,7 +41,7 @@ export default function TraitsFeaturesSection({ character, collapsedSections, on
     .join("\n\n");
 
   const nothingYet =
-    !character.speciesTraitsText && !character.classTraitsText && !character.archetypeTraitsText && !featLines;
+    !character.speciesTraitsText && !classViews(character).some((v) => v.classTraitsText || v.archetypeTraitsText) && !featLines;
 
   return (
     <section className="sheet-section traits-features-section">
@@ -57,11 +59,12 @@ export default function TraitsFeaturesSection({ character, collapsedSections, on
           </p>
           {nothingYet && <p className="section-hint">Nothing to show yet.</p>}
           <TraitsGroup title={`${character.speciesAppliedName} Traits`} text={character.speciesTraitsText} />
-          <TraitsGroup title={`${character.classAppliedName} Class Features`} text={character.classTraitsText} />
-          <TraitsGroup
-            title={`${character.archetypeAppliedName} Archetype Features`}
-            text={character.archetypeTraitsText}
-          />
+          {classViews(character).map((view, i) => (
+            <Fragment key={view.classAppliedName || i}>
+              <TraitsGroup title={`${view.classAppliedName} Class Features`} text={view.classTraitsText} />
+              <TraitsGroup title={`${view.archetypeAppliedName} Archetype Features`} text={view.archetypeTraitsText} />
+            </Fragment>
+          ))}
           <TraitsGroup title="Feats" text={featLines} />
         </>
       )}

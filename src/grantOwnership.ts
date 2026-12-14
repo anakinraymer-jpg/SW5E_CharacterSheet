@@ -4,7 +4,7 @@ import type { AbilityKey, Character, SkillName, SkillState } from "./types";
 // grant the same skill or saving throw. Each source tracks what it granted so it can be undone,
 // but undoing one must not strip a proficiency another source still provides.
 
-export type GrantSource = "species" | "background" | "class" | "archetype" | "subChoice" | "feat";
+export type GrantSource = "species" | "background" | "class" | "archetype" | "subChoice" | "feat" | "otherClass";
 
 interface Exclusion {
   except?: GrantSource; // ignore everything this whole source granted (it is being reverted)
@@ -30,6 +30,8 @@ export function skillGrantedByOther(c: Character, skill: SkillName, ex: Exclusio
     ["subChoice", c.classSubChoiceGrantedSkills],
     ["feat", ex.except === "feat" ? [] : featSkills(c, ex.ignoreFeatId)],
   ];
+  const other = c.secondClass ?? c.otherClass;
+  if (other) lists.push(["otherClass", [...other.classGrantedSkills, ...other.archetypeFeatureGrantedSkills]]);
   return lists.some(([source, list]) => source !== ex.except && list.includes(skill));
 }
 

@@ -1,3 +1,4 @@
+import { classSummary } from "../multiclass";
 import { useRef, useState } from "react";
 import type { Character } from "../types";
 import {
@@ -111,7 +112,7 @@ export default function CharacterList({
               <div className="character-card-name">{c.name || "Unnamed"}</div>
               <div className="character-card-meta">
                 {c.species || "Unknown species"} &middot;{" "}
-                {c.characterClass || "No class"} &middot; Level {c.level}
+                {classSummary(c) || "No class"} &middot; Level {c.level}
               </div>
               <button
                 className="btn btn-danger btn-small"

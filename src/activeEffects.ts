@@ -10,6 +10,7 @@ import { ARCHETYPES_CATALOG as ARCHETYPES_CATALOG_PHB } from "./data/archetypeDe
 import { ARCHETYPES_CATALOG_EC } from "./data/archetypeDetailsEC";
 import { CLASSES_CATALOG } from "./data/classes";
 import { allChosenSubChoiceOptions } from "./classFeatureLogic";
+import { classViews } from "./multiclass";
 import { abilityModifier, formatModifier, proficiencyBonus } from "./utils";
 import { chargeKey, equippedCustom, grantedItemPowers } from "./customItems";
 
@@ -246,8 +247,18 @@ function levelOf(c: Character): number {
 
 // Every stance/buff the character has unlocked, in feature-level order.
 export function availableActiveEffects(c: Character): ActiveEffect[] {
-  const lvl = levelOf(c);
   const sources: ToggleSource[] = [];
+  for (const view of classViews(c)) addClassToggles(view, sources);
+  // Sentinel Ideals: "Manifest (bonus action): for 1 minute, ..."
+  for (const o of allChosenSubChoiceOptions(c)) {
+    const m = o.text.match(/Manifest \(bonus action\):\s*(.*)$/);
+    if (m) sources.push({ name: `Manifest: ${o.name}`, source: o.name, text: `Bonus action: ${m[1]}` });
+  }
+  return finishActiveEffects(c, sources);
+}
+
+function addClassToggles(c: Character, sources: ToggleSource[]): void {
+  const lvl = levelOf(c);
   const arch = ARCHETYPES_CATALOG.find((a) => a.name === c.archetypeAppliedName && a.className === c.classAppliedName);
   for (const f of arch?.features ?? []) {
     if (f.level > lvl || !isToggleFeature(f.name, f.text)) continue;
@@ -262,11 +273,9 @@ export function availableActiveEffects(c: Character): ActiveEffect[] {
   for (const f of cls?.features ?? []) {
     if (f.level <= lvl && OVERRIDES[f.name]) sources.push({ name: f.name, source: cls!.name, text: f.text });
   }
-  // Sentinel Ideals: "Manifest (bonus action): for 1 minute, ..."
-  for (const o of allChosenSubChoiceOptions(c)) {
-    const m = o.text.match(/Manifest \(bonus action\):\s*(.*)$/);
-    if (m) sources.push({ name: `Manifest: ${o.name}`, source: o.name, text: `Bonus action: ${m[1]}` });
-  }
+}
+
+function finishActiveEffects(c: Character, sources: ToggleSource[]): ActiveEffect[] {
   const effects = sources.map((s) => toEffect(c, s));
   // Activated abilities of equipped custom items, with the numbers entered in the item builder.
   for (const item of equippedCustom(c)) {

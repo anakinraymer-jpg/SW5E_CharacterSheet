@@ -139,7 +139,7 @@ export default function CraftingSection({ character, update, addWeapon, addItem,
   function finish(p: CraftingProject) {
     const outcome = projectOutcome(p);
     if (!outcome) return;
-    if (p.kind === "weapon") addWeapon(catalogWeaponPatch(character.classAppliedName, p.name));
+    if (p.kind === "weapon") addWeapon(catalogWeaponPatch(character, p.name));
     else addItem({ name: p.name, weight: p.weight, notes: p.enhanced ? `Crafted · ${p.rarity} enhanced item` : "Crafted" });
     if (payFor[p.id] !== false) update("credits", Math.max(0, character.credits - outcome.cost));
     removeProject(p.id);

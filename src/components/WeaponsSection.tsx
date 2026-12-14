@@ -1,3 +1,4 @@
+import { classLevel, classViews, MULTICLASS_GRANTS } from "../multiclass";
 import { useState } from "react";
 import type { Character, CombatFeature, RefreshType, Weapon } from "../types";
 import type { WeaponCatalogEntry } from "../data/weapons";
@@ -54,15 +55,16 @@ function classProficientWithType(weaponType: string, label: string): boolean {
   return false;
 }
 
-function defaultProficient(className: string, entry: WeaponCatalogEntry): boolean {
+function defaultProficient(className: string, entry: WeaponCatalogEntry, secondName = ""): boolean {
   if (entry.name === "Unarmed Strike") return true; // everyone is always proficient with unarmed strikes
   const classEntry = CLASSES_CATALOG.find((c) => c.name === className);
-  if (!classEntry) return false;
-  return classEntry.weaponProficiencies.some((wp) => classProficientWithType(entry.type, wp.label));
+  // A second class gives its shorter multiclass list.
+  const labels = [...(classEntry?.weaponProficiencies ?? []), ...(MULTICLASS_GRANTS[secondName]?.weapons ?? [])];
+  return labels.some((wp) => classProficientWithType(entry.type, wp.label));
 }
 
 // A new weapon row for a catalog weapon, stats filled in; just the name for one not in the catalog.
-export function catalogWeaponPatch(className: string, name: string): Partial<Weapon> {
+export function catalogWeaponPatch(character: Character, name: string): Partial<Weapon> {
   const known = WEAPON_LOOKUP.get(name.toLowerCase());
   if (!known) return { name };
   const ammoType = weaponAmmoType(known.property);
@@ -71,7 +73,7 @@ export function catalogWeaponPatch(className: string, name: string): Partial<Wea
     damage: known.damage,
     weight: known.weight,
     range: extractRange(known.property),
-    proficient: defaultProficient(className, known),
+    proficient: defaultProficient(character.classAppliedName, known, character.secondClass?.classAppliedName),
     ...(ammoType ? { ammoType } : {}),
   };
 }
@@ -116,22 +118,25 @@ export default function WeaponsSection({
   // just adds a blank weapon with that name.
   function handlePickWeapon(name: string) {
     setPickerOpen(false);
-    const patch = catalogWeaponPatch(character.classAppliedName, name);
+    const patch = catalogWeaponPatch(character, name);
     addWeapon(patch);
     if (patch.ammoType) onAmmoNeeded(patch.ammoType);
   }
   const pb = proficiencyBonus(character.level);
-  const isRaging = character.classAppliedName === "Berserker" && character.isRaging;
+  // Class features scale with that class's own level (0 = doesn't have the class).
+  const levelIn = (name: string) => classLevel(character, name);
+  const at = (name: string) => Math.max(1, Math.min(20, levelIn(name) || 1)) - 1;
+  const isRaging = levelIn("Berserker") > 0 && character.isRaging;
   const archetypeDamage = archetypeWeaponDamageBonus(character);
   const effectNotes = activeEffectWeaponNotes(character);
-  const rageDamageBonus = BERSERKER_RAGE_DAMAGE_BY_LEVEL[Math.max(1, Math.min(20, character.level || 1)) - 1];
-  const hasMartialArts = character.classAppliedName === "Monk" && monkRetainsUnarmoredBenefits(character);
-  const martialArtsDie = MONK_MARTIAL_ARTS_DIE_BY_LEVEL[Math.max(1, Math.min(20, character.level || 1)) - 1];
-  const hasSneakAttack = character.classAppliedName === "Operative";
-  const sneakAttackDice = OPERATIVE_SNEAK_ATTACK_DICE_BY_LEVEL[Math.max(1, Math.min(20, character.level || 1)) - 1];
-  const hasForceEmpoweredStrikes = character.classAppliedName === "Guardian" && character.level >= 11;
-  const hasRangersQuarry = character.classAppliedName === "Scout";
-  const rangersQuarryDie = SCOUT_RANGERS_QUARRY_DIE_BY_LEVEL[Math.max(1, Math.min(20, character.level || 1)) - 1];
+  const rageDamageBonus = BERSERKER_RAGE_DAMAGE_BY_LEVEL[at("Berserker")];
+  const hasMartialArts = monkRetainsUnarmoredBenefits(character);
+  const martialArtsDie = MONK_MARTIAL_ARTS_DIE_BY_LEVEL[at("Monk")];
+  const hasSneakAttack = levelIn("Operative") > 0;
+  const sneakAttackDice = OPERATIVE_SNEAK_ATTACK_DICE_BY_LEVEL[at("Operative")];
+  const hasForceEmpoweredStrikes = levelIn("Guardian") >= 11;
+  const hasRangersQuarry = levelIn("Scout") > 0;
+  const rangersQuarryDie = SCOUT_RANGERS_QUARRY_DIE_BY_LEVEL[at("Scout")];
   return (
     <section className="sheet-section weapons-section">
       <SectionHeader
@@ -227,7 +232,7 @@ export default function WeaponsSection({
                     {archetypeDamage && (
                       <HoverInfo
                         title={archetypeDamage.label}
-                        lines={[`+${archetypeDamage.amount} to weapon damage rolls (${character.archetypeAppliedName}).`]}
+                        lines={[`+${archetypeDamage.amount} to weapon damage rolls (${classViews(character).map((v) => v.archetypeAppliedName).filter(Boolean).join(", ")}).`]}
                       >
                         <span className="rage-damage-note">+{archetypeDamage.amount} {archetypeDamage.label}</span>
                       </HoverInfo>

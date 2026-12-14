@@ -2779,3 +2779,26 @@ button.health-bar-track {
   display: inline-flex;
   gap: 4px;
 }
+
+.second-class-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.second-class-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.total-level {
+  padding: 8px 0;
+  font-weight: 600;
+}
+
+.multiclass-warning {
+  border: 1px solid var(--danger);
+  border-radius: 6px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+}

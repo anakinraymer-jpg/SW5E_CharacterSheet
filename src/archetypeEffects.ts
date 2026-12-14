@@ -9,6 +9,7 @@ import { ARCHETYPES_CATALOG as ARCHETYPES_CATALOG_PHB } from "./data/archetypeDe
 import { ARCHETYPES_CATALOG_EC } from "./data/archetypeDetailsEC";
 import { abilityModifier, formatModifier, proficiencyBonus } from "./utils";
 import type { EquippedDefense } from "./utils";
+import { classViews } from "./multiclass";
 
 const ARCHETYPES_CATALOG: ArchetypeEntry[] = [...ARCHETYPES_CATALOG_PHB, ...ARCHETYPES_CATALOG_EC];
 
@@ -23,7 +24,7 @@ function baseArchetype(c: Character): string {
 
 // True once the character's archetype is `archetype` and they've reached `level`.
 export function hasArchetypeFeature(c: Character, archetype: string, level: number): boolean {
-  return baseArchetype(c) === archetype && levelOf(c) >= level;
+  return classViews(c).some((v) => baseArchetype(v) === archetype && levelOf(v) >= level);
 }
 
 function mod(c: Character, key: AbilityKey): number {
@@ -311,8 +312,10 @@ export function archetypeResourceDef(key: string): ArchetypeResourceDef | undefi
 // The character's archetype resources unlocked at their level.
 export function applicableArchetypeResources(c: Character): ArchetypeResourceDef[] {
   // Exact name: a "(Companion)" variant has its own feature list.
-  return ARCHETYPE_RESOURCES.filter(
-    (r) => r.archetypeName === c.archetypeAppliedName && r.className === c.classAppliedName && levelOf(c) >= r.minLevel
+  return classViews(c).flatMap((v) =>
+    ARCHETYPE_RESOURCES.filter(
+      (r) => r.archetypeName === v.archetypeAppliedName && r.className === v.classAppliedName && levelOf(v) >= r.minLevel
+    )
   );
 }
 

@@ -524,6 +524,33 @@ export interface Companion {
 // Bumped whenever a new kind of derived/tracked data needs old characters repaired (see characterMigrations.ts).
 export const CURRENT_DATA_VERSION = 1;
 
+// The class-specific fields, held once more for a second class (see multiclass.ts).
+export type ClassSlot = { level: number } & Pick<
+  Character,
+  | "characterClass"
+  | "classAppliedName"
+  | "classSavingThrowsApplied"
+  | "classLevelSavingThrowsApplied"
+  | "classGrantedSkills"
+  | "classGrantedProficiencies"
+  | "classEquipmentText"
+  | "classGrantedEquipmentIds"
+  | "classGrantedWeaponIds"
+  | "classCreditsApplied"
+  | "asiChoices"
+  | "asiFeatIds"
+  | "classCapstoneChoice"
+  | "classCapstoneBonus"
+  | "classTraitsText"
+  | "archetype"
+  | "archetypeAppliedName"
+  | "archetypeTraitsText"
+  | "archetypeFeatureChoiceSelections"
+  | "archetypeFeatureGrantedSkills"
+  | "archetypeCapstoneChoice"
+  | "archetypeCapstoneBonus"
+>;
+
 export interface Character {
   id: string;
   createdAt: string;
@@ -578,6 +605,8 @@ export interface Character {
 
   // Class/archetype trait application state
   classAppliedName: string;
+  secondClass?: ClassSlot; // absent when single-classed (and on older saves); `level` above is the total
+  otherClass?: ClassSlot; // never saved: the other class while a rule runs on one class (multiclass.ts)
   classSavingThrowsApplied: AbilityKey[];
   classLevelSavingThrowsApplied: AbilityKey[]; // saves granted by a level threshold (e.g. Operative's Slippery Mind), re-evaluated every level change rather than fixed at class-apply time
   classGrantedSkills: SkillName[];

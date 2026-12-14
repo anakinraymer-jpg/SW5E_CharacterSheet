@@ -1,3 +1,5 @@
+import { Fragment } from "react";
+import { classLevel, classViews, MULTICLASS_GRANTS } from "../multiclass";
 import { itemCharges, passiveItemAbilities } from "../customItems";
 import type { AbilityKey, Character } from "../types";
 import { BERSERKER_RAGE_DAMAGE_BY_LEVEL } from "../data/classFeatureChoices";
@@ -7,7 +9,7 @@ import {
   applicableSubChoiceDefs,
   applicableClassResources,
   chosenDamageTypesFor,
-  resourceMaxBonus,
+  resourceStats,
 } from "../classFeatureLogic";
 import { abilityModifier, formatModifier, proficiencyBonus } from "../utils";
 import { archetypePassiveChips, archetypeResourceDef } from "../archetypeEffects";
@@ -126,7 +128,8 @@ export default function ClassFeaturesSection({
   const full = !simple;
   const collapsed = !!collapsedSections["classFeatures"];
   const resources = applicableClassResources(character);
-  const classEntry = CLASSES_CATALOG.find((c) => c.name === character.classAppliedName);
+  const views = classViews(character);
+  const berserkerLevel = classLevel(character, "Berserker");
   // Modifications (managedInPanel) have their own Modifications section instead of chips here.
   const subChoiceDefs = applicableSubChoiceDefs(character).filter((d) => !d.managedInPanel);
   const hasChosenSubChoices = subChoiceDefs.some(
@@ -139,13 +142,13 @@ export default function ClassFeaturesSection({
     ? chosenDamageTypesFor(character, "Dewback's Instinct")
     : [];
   const hasVowOfDeflection = chosenOptions.some((o) => o.name === "Vow of Deflection");
-  const deflectionFlatBonus = abilityModifier(character.abilities.dex) + character.level;
-  const isOperative = character.classAppliedName === "Operative";
-  const hasReliableTalent = isOperative && character.level >= 11;
-  const hasSlipperyMind = isOperative && character.level >= 15;
-  const hasDiamondSoul = character.classAppliedName === "Monk" && character.level >= 14;
-  const hasPurityOfBody = character.classAppliedName === "Monk" && character.level >= 13;
-  const hasForcePurity = character.classAppliedName === "Guardian" && character.level >= 6;
+  const deflectionFlatBonus = abilityModifier(character.abilities.dex) + classLevel(character, "Monk");
+  const operativeLevel = classLevel(character, "Operative");
+  const hasReliableTalent = operativeLevel >= 11;
+  const hasSlipperyMind = operativeLevel >= 15;
+  const hasDiamondSoul = classLevel(character, "Monk") >= 14;
+  const hasPurityOfBody = classLevel(character, "Monk") >= 13;
+  const hasForcePurity = classLevel(character, "Guardian") >= 6;
 
   const archetypeChips = archetypePassiveChips(character);
 
@@ -156,12 +159,11 @@ export default function ClassFeaturesSection({
     if (charge) return charge;
     const def = resourceKey ? resources.find((r) => r.key === resourceKey) : undefined;
     if (!def) return null;
-    const idx = Math.max(1, Math.min(20, character.level || 1)) - 1;
-    const max = (def.maxByLevel[idx] ?? 0) + resourceMaxBonus(character, def.key);
+    const { max } = resourceStats(character, def);
     const current = character.classResources.find((r) => r.key === def.key)?.current ?? max;
     return { key: def.key, current, max };
   }
-  const isBerserker = character.classAppliedName === "Berserker";
+  const isBerserker = berserkerLevel > 0;
   const rageUses = isBerserker ? usesFor("berserker-rages") : null;
   function toggleRage() {
     update("isRaging", !character.isRaging);
@@ -185,7 +187,7 @@ export default function ClassFeaturesSection({
   const mentalManeuverDC = 8 + pb + mentalManeuverMod;
 
   const itemPassives = passiveItemAbilities(character);
-  if (!character.classTraitsText && !character.archetypeTraitsText && resources.length === 0 && toggles.length === 0 && itemPassives.length === 0) {
+  if (!views.some((v) => v.classTraitsText || v.archetypeTraitsText) && resources.length === 0 && toggles.length === 0 && itemPassives.length === 0) {
     return null;
   }
 
@@ -207,13 +209,13 @@ export default function ClassFeaturesSection({
               <HoverInfo
                 title="Rage Damage"
                 lines={[
-                  `+${BERSERKER_RAGE_DAMAGE_BY_LEVEL[Math.max(1, Math.min(20, character.level || 1)) - 1]} to melee damage rolls using Strength.`,
+                  `+${BERSERKER_RAGE_DAMAGE_BY_LEVEL[Math.max(1, Math.min(20, berserkerLevel || 1)) - 1]} to melee damage rolls using Strength.`,
                   "Shown automatically next to qualifying weapons in the Weapons & Ammunitions table.",
                 ]}
               >
                 <span className="info-chip">
                   {formatModifier(
-                    BERSERKER_RAGE_DAMAGE_BY_LEVEL[Math.max(1, Math.min(20, character.level || 1)) - 1]
+                    BERSERKER_RAGE_DAMAGE_BY_LEVEL[Math.max(1, Math.min(20, berserkerLevel || 1)) - 1]
                   )}{" "}
                   melee damage (Str)
                 </span>
@@ -257,9 +259,7 @@ export default function ClassFeaturesSection({
         <div className="class-resources-grid">
           {resources.map((def) => {
             const state = character.classResources.find((r) => r.key === def.key);
-            const idx = Math.max(1, Math.min(20, character.level || 1)) - 1;
-            const max = (def.maxByLevel[idx] ?? 0) + resourceMaxBonus(character, def.key);
-            const die = def.dieByLevel?.[idx];
+            const { max, die } = resourceStats(character, def);
             const archetypeDef = archetypeResourceDef(def.key);
             const current = state?.current ?? max;
             return (
@@ -268,7 +268,7 @@ export default function ClassFeaturesSection({
                   {archetypeDef ? (
                     <HoverInfo
                       title={def.label}
-                      lines={[`${character.archetypeAppliedName}, level ${archetypeDef.minLevel}.`, archetypeDef.featureText]}
+                      lines={[`${archetypeDef.archetypeName}, level ${archetypeDef.minLevel}.`, archetypeDef.featureText]}
                     >
                       <span>{def.label}</span>
                     </HoverInfo>
@@ -526,7 +526,7 @@ export default function ClassFeaturesSection({
 
       {full && hasChosenSubChoices && (
         <div className="species-traits-box">
-          <div className="species-traits-header">{character.classAppliedName} Choices</div>
+          <div className="species-traits-header">{views.map((v) => v.classAppliedName).join(" / ")} Choices</div>
           <div className="chip-row">
             {subChoiceDefs.map((def) => {
               const chosen = character.classSubChoicePicks[def.key] ?? [];
@@ -560,42 +560,50 @@ export default function ClassFeaturesSection({
         </div>
       )}
 
-      {full && classEntry && (
-        <ProficiencyNodes
-          label={character.classAppliedName}
-          armor={classEntry.armorProficiencies}
-          weapons={classEntry.weaponProficiencies}
-        />
-      )}
+      {views.map((view, i) => {
+        const classEntry = CLASSES_CATALOG.find((c) => c.name === view.classAppliedName);
+        const grant = i === 1 ? MULTICLASS_GRANTS[view.classAppliedName] : undefined;
+        return (
+          <Fragment key={view.classAppliedName || i}>
+            {full && classEntry && (
+              <ProficiencyNodes
+                label={view.classAppliedName}
+                armor={grant ? grant.armor : classEntry.armorProficiencies}
+                weapons={grant ? grant.weapons : classEntry.weaponProficiencies}
+              />
+            )}
 
-      {full && character.classEquipmentText.length > 0 && (
-        <div className="species-traits-box">
-          <div className="species-traits-header">{character.classAppliedName} Starting Equipment</div>
-          {character.classEquipmentText.map((line, i) => (
-            <p key={i} className="species-trait-line">
-              {line}
-            </p>
-          ))}
-          <p className="section-hint" style={{ marginTop: 6, marginBottom: 0 }}>
-            Weapons and armor from these choices are added to your Weapons and Combat sections
-            automatically. Starting packs are added as a single item — see sw5e.com for contents.
-          </p>
-        </div>
-      )}
+            {full && view.classEquipmentText.length > 0 && (
+              <div className="species-traits-box">
+                <div className="species-traits-header">{view.classAppliedName} Starting Equipment</div>
+                {view.classEquipmentText.map((line, j) => (
+                  <p key={j} className="species-trait-line">
+                    {line}
+                  </p>
+                ))}
+                <p className="section-hint" style={{ marginTop: 6, marginBottom: 0 }}>
+                  Weapons and armor from these choices are added to your Weapons and Combat sections
+                  automatically. Starting packs are added as a single item — see sw5e.com for contents.
+                </p>
+              </div>
+            )}
 
-      {character.classTraitsText && (
-        <div className="species-traits-box">
-          <div className="species-traits-header">{character.classAppliedName} Features</div>
-          <FeatureChips text={character.classTraitsText} featuresOnly={simple} />
-        </div>
-      )}
+            {view.classTraitsText && (
+              <div className="species-traits-box">
+                <div className="species-traits-header">{view.classAppliedName} Features</div>
+                <FeatureChips text={view.classTraitsText} featuresOnly={simple} />
+              </div>
+            )}
 
-      {character.archetypeTraitsText && (
-        <div className="species-traits-box">
-          <div className="species-traits-header">{character.archetypeAppliedName} Features</div>
-          <FeatureChips text={character.archetypeTraitsText} featuresOnly={simple} />
-        </div>
-      )}
+            {view.archetypeTraitsText && (
+              <div className="species-traits-box">
+                <div className="species-traits-header">{view.archetypeAppliedName} Features</div>
+                <FeatureChips text={view.archetypeTraitsText} featuresOnly={simple} />
+              </div>
+            )}
+          </Fragment>
+        );
+      })}
       </>
       )}
     </section>

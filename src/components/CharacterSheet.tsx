@@ -47,11 +47,18 @@ import {
   recalcArchetypeFeatureChoices,
   recalcArchetypeForLevel,
   recalcClassForLevel,
+  recalcMulticlass,
+  applySecondClass,
+  setSecondClassLevel,
+  setPrimaryLevel,
+  removeSecondClass,
   revertArchetype,
   revertAsisAboveLevel,
   revertClass,
 } from "../classLogic";
 import IdentitySection from "./IdentitySection";
+import SecondClassDialog from "./SecondClassDialog";
+import { classViews, classViewOf, slotOfClass, viewForSlot, withSlot, type SlotIndex } from "../multiclass";
 import AbilityScores from "./AbilityScores";
 import SkillsSection from "./SkillsSection";
 import CombatSection from "./CombatSection";
@@ -158,6 +165,7 @@ export default function CharacterSheet({ initial, onBack }: Props) {
   const [pendingBackground, setPendingBackground] = useState<BackgroundEntry | null>(null);
   const [pendingBackgroundSelections, setPendingBackgroundSelections] = useState<BackgroundSelections | null>(null);
   const [pendingClass, setPendingClass] = useState<ClassEntry | null>(null);
+  const [pendingSecondClass, setPendingSecondClass] = useState<ClassEntry | null>(null);
   const [pendingAsi, setPendingAsi] = useState<{ level: number; className: string } | null>(null);
   const [pendingClassCapstoneFeature, setPendingClassCapstoneFeature] = useState<ClassFeature | null>(null);
   const [pendingArchetypeCapstoneFeature, setPendingArchetypeCapstoneFeature] = useState<ClassFeature | null>(null);
@@ -262,56 +270,53 @@ export default function CharacterSheet({ initial, onBack }: Props) {
     if (speciesEntry) {
       setCharacter((prev) => recalcSpeciesForLevel(prev, speciesEntry));
     }
-    const classEntry = CLASSES_CATALOG.find((c) => c.name === character.classAppliedName);
-    if (classEntry) {
+    // Class rules run once per class (two when multiclassed); the first pending prompt wins.
+    const views = classViews(character);
+    const entries = views.map((v) => CLASSES_CATALOG.find((c) => c.name === v.classAppliedName));
+    if (entries[0]) {
       setCharacter((prev) => {
-        const reverted = revertAsisAboveLevel(prev, prev.level);
-        return recalcClassForLevel(reverted, classEntry);
+        let next = prev;
+        for (const slot of [0, 1] as const) next = withSlot(next, slot, (v) => revertAsisAboveLevel(v, v.level));
+        const [first, second] = classViews(next).map((v) => CLASSES_CATALOG.find((c) => c.name === v.classAppliedName));
+        if (!first) return next;
+        return next.secondClass && second ? recalcMulticlass(next, [first, second]) : recalcClassForLevel(next, first);
       });
-      const lvl = pendingAsiLevel(character, classEntry);
-      if (lvl && (!pendingAsi || pendingAsi.level !== lvl)) {
-        setPendingAsi({ level: lvl, className: classEntry.name });
-      } else if (!lvl && pendingAsi) {
-        setPendingAsi(null);
-      }
-
-      if (pendingArchetypeChoice(character, classEntry)) {
-        if (!pendingArchetypeClass || pendingArchetypeClass.name !== classEntry.name) {
-          setPendingArchetypeClass(classEntry);
-        }
-      } else if (pendingArchetypeClass) {
-        setPendingArchetypeClass(null);
-      }
-
-      const capstone = pendingClassCapstone(character, classEntry);
-      if (capstone && capstone.name !== pendingClassCapstoneFeature?.name) {
-        setPendingClassCapstoneFeature(capstone);
-      } else if (!capstone && pendingClassCapstoneFeature) {
-        setPendingClassCapstoneFeature(null);
-      }
     }
-    const archetypeEntry = ARCHETYPES_CATALOG.find(
-      (a) => a.name === character.archetypeAppliedName
-    );
-    if (archetypeEntry) {
-      setCharacter((prev) => recalcArchetypeFeatureChoices(recalcArchetypeForLevel(prev, archetypeEntry), archetypeEntry));
-      const pendingFeature = pendingArchetypeFeatureChoice(character, archetypeEntry);
-      if (pendingFeature && pendingFeature.name !== pendingArchetypeFeature?.name) {
-        setPendingArchetypeFeature(pendingFeature);
-      } else if (!pendingFeature && pendingArchetypeFeature) {
-        setPendingArchetypeFeature(null);
-      }
 
-      const archCapstone = pendingArchetypeCapstone(character, archetypeEntry);
-      if (archCapstone && archCapstone.name !== pendingArchetypeCapstoneFeature?.name) {
-        setPendingArchetypeCapstoneFeature(archCapstone);
-      } else if (!archCapstone && pendingArchetypeCapstoneFeature) {
-        setPendingArchetypeCapstoneFeature(null);
-      }
-    } else {
-      if (pendingArchetypeFeature) setPendingArchetypeFeature(null);
-      if (pendingArchetypeCapstoneFeature) setPendingArchetypeCapstoneFeature(null);
-    }
+    let asi: { level: number; className: string } | null = null;
+    let archetypeClass: ClassEntry | null = null;
+    let classCapstone: ClassFeature | null = null;
+    views.forEach((view, i) => {
+      const entry = entries[i];
+      if (!entry) return;
+      const lvl = pendingAsiLevel(view, entry);
+      if (lvl && !asi) asi = { level: lvl, className: entry.name };
+      if (pendingArchetypeChoice(view, entry)) archetypeClass ??= entry;
+      classCapstone ??= pendingClassCapstone(view, entry);
+    });
+    const nextAsi = asi as { level: number; className: string } | null;
+    if (nextAsi?.level !== pendingAsi?.level || nextAsi?.className !== pendingAsi?.className) setPendingAsi(nextAsi);
+    if ((archetypeClass as ClassEntry | null)?.name !== pendingArchetypeClass?.name) setPendingArchetypeClass(archetypeClass);
+    const nextCapstone = classCapstone as ClassFeature | null;
+    if (nextCapstone?.name !== pendingClassCapstoneFeature?.name) setPendingClassCapstoneFeature(nextCapstone);
+
+    let archetypeFeature: ClassFeature | null = null;
+    let archetypeCapstone: ClassFeature | null = null;
+    views.forEach((view, i) => {
+      const archetypeEntry = ARCHETYPES_CATALOG.find((a) => a.name === view.archetypeAppliedName);
+      if (!archetypeEntry) return;
+      setCharacter((prev) =>
+        withSlot(prev, i as SlotIndex, (v) =>
+          recalcArchetypeFeatureChoices(recalcArchetypeForLevel(v, archetypeEntry), archetypeEntry)
+        )
+      );
+      archetypeFeature ??= pendingArchetypeFeatureChoice(view, archetypeEntry);
+      archetypeCapstone ??= pendingArchetypeCapstone(view, archetypeEntry);
+    });
+    const nextFeature = archetypeFeature as ClassFeature | null;
+    if (nextFeature?.name !== pendingArchetypeFeature?.name) setPendingArchetypeFeature(nextFeature);
+    const nextArchCapstone = archetypeCapstone as ClassFeature | null;
+    if (nextArchCapstone?.name !== pendingArchetypeCapstoneFeature?.name) setPendingArchetypeCapstoneFeature(nextArchCapstone);
 
     setCharacter((prev) => recalcClassSubChoices(recalcClassResources(prev)));
     const pending = pendingSubChoice(character);
@@ -329,6 +334,10 @@ export default function CharacterSheet({ initial, onBack }: Props) {
     character.speciesAppliedName,
     character.abilities,
     character.forceCastingAbility,
+    character.secondClass?.level,
+    character.secondClass?.classAppliedName,
+    character.secondClass?.archetypeAppliedName,
+    character.secondClass?.asiChoices,
     hasBendu,
   ]);
 
@@ -441,6 +450,11 @@ export default function CharacterSheet({ initial, onBack }: Props) {
 
   function handleClassCommit(value: string) {
     const match = CLASSES_CATALOG.find((c) => c.name.toLowerCase() === value.trim().toLowerCase());
+    // With a second class, the first can't be cleared or changed into it: put the name back.
+    if (character.secondClass && (!match || match.name === character.secondClass.classAppliedName)) {
+      update("characterClass", character.classAppliedName);
+      return;
+    }
     if (!match) {
       if (character.classAppliedName) {
         setCharacter((prev) => revertClass(prev));
@@ -452,41 +466,73 @@ export default function CharacterSheet({ initial, onBack }: Props) {
       setPendingClass(match);
     } else {
       setCharacter((prev) =>
-        applyClass(prev, match, {
-          skillChoice: [],
-          toolChoice: [],
-          equipmentChoice: [],
-          equipmentItemChoices: [],
-          useStartingFunds: false,
-          rolledFunds: 0,
-        })
+        withSlot(prev, 0, (v) =>
+          applyClass(v, match, {
+            skillChoice: [],
+            toolChoice: [],
+            equipmentChoice: [],
+            equipmentItemChoices: [],
+            useStartingFunds: false,
+            rolledFunds: 0,
+          })
+        )
       );
     }
   }
 
   function handleClassConfirm(selections: ClassSelections) {
     if (!pendingClass) return;
-    setCharacter((prev) => applyClass(prev, pendingClass, selections));
+    setCharacter((prev) => withSlot(prev, 0, (v) => applyClass(v, pendingClass, selections)));
     setPendingClass(null);
   }
 
-  function handleArchetypeCommit(value: string) {
+  function handleArchetypeCommit(value: string, slot: SlotIndex = 0) {
+    const view = viewForSlot(character, slot);
     const match = ARCHETYPES_CATALOG.find(
-      (a) => a.name.toLowerCase() === value.trim().toLowerCase() && a.className === character.classAppliedName
+      (a) => a.name.toLowerCase() === value.trim().toLowerCase() && a.className === view.classAppliedName
     );
     if (!match) {
-      if (character.archetypeAppliedName) {
-        setCharacter((prev) => revertArchetype(prev));
+      if (view.archetypeAppliedName) {
+        setCharacter((prev) => withSlot(prev, slot, (v) => ({ ...revertArchetype(v), archetype: value })));
       }
       return;
     }
-    if (match.name === character.archetypeAppliedName) return;
-    setCharacter((prev) => applyArchetype(prev, match));
+    if (match.name === view.archetypeAppliedName) return;
+    setCharacter((prev) => withSlot(prev, slot, (v) => applyArchetype(v, match)));
+  }
+
+  function handleSecondClassPick(name: string) {
+    const match = CLASSES_CATALOG.find((c) => c.name.toLowerCase() === name.trim().toLowerCase());
+    if (match && match.name !== character.classAppliedName) setPendingSecondClass(match);
+  }
+
+  function handleRemoveSecondClass() {
+    const primary = CLASSES_CATALOG.find((c) => c.name === character.classAppliedName);
+    const second = CLASSES_CATALOG.find((c) => c.name === character.secondClass?.classAppliedName);
+    if (!primary || !second) return;
+    if (!window.confirm(`Remove ${second.name} and its levels from this character?`)) return;
+    setCharacter((prev) => removeSecondClass(prev, primary, second));
+  }
+
+  function handleSecondLevel(level: number) {
+    const second = CLASSES_CATALOG.find((c) => c.name === character.secondClass?.classAppliedName);
+    if (second) setCharacter((prev) => setSecondClassLevel(prev, level, second.hitDie));
+  }
+
+  // Which class (by slot) an archetype feature belongs to.
+  function archetypeViewFor(feature: ClassFeature): { slot: SlotIndex; entry: ArchetypeEntry } | null {
+    for (const [i, view] of classViews(character).entries()) {
+      const entry = ARCHETYPES_CATALOG.find((a) => a.name === view.archetypeAppliedName);
+      if (entry?.features.some((f) => f.name === feature.name)) return { slot: i as SlotIndex, entry };
+    }
+    return null;
   }
 
   function handleAsiConfirm(abilities: AbilityKey[]) {
     if (!pendingAsi) return;
-    setCharacter((prev) => applyAsi(prev, pendingAsi.level, abilities));
+    setCharacter((prev) =>
+      withSlot(prev, slotOfClass(prev, pendingAsi.className), (v) => applyAsi(v, pendingAsi.level, abilities))
+    );
     setPendingAsi(null);
   }
 
@@ -499,23 +545,28 @@ export default function CharacterSheet({ initial, onBack }: Props) {
       setAsiFeatLevel(level);
       setPendingFeat(match);
     } else {
-      setCharacter((prev) => markAsiFeat(addFeat(prev, match, { abilityChoice: "", choiceSelections: [] }), level));
+      const slot = slotOfClass(character, pendingAsi.className);
+      setCharacter((prev) =>
+        withSlot(addFeat(prev, match, { abilityChoice: "", choiceSelections: [] }), slot, (v) => markAsiFeat(v, level))
+      );
       offerCompanionFor(match.name);
       setPendingAsi(null);
     }
   }
 
   function handleClassCapstoneConfirm(picks: (AbilityKey | null)[]) {
-    const classEntry = CLASSES_CATALOG.find((c) => c.name === character.classAppliedName);
-    if (!classEntry) return;
-    setCharacter((prev) => applyClassCapstoneChoice(prev, classEntry, picks));
+    for (const [i, view] of classViews(character).entries()) {
+      const classEntry = CLASSES_CATALOG.find((c) => c.name === view.classAppliedName);
+      if (!classEntry?.features.some((f) => f === pendingClassCapstoneFeature)) continue;
+      setCharacter((prev) => withSlot(prev, i as SlotIndex, (v) => applyClassCapstoneChoice(v, classEntry, picks)));
+    }
     setPendingClassCapstoneFeature(null);
   }
 
   function handleArchetypeCapstoneConfirm(picks: (AbilityKey | null)[]) {
-    const archetypeEntry = ARCHETYPES_CATALOG.find((a) => a.name === character.archetypeAppliedName);
-    if (!archetypeEntry) return;
-    setCharacter((prev) => applyArchetypeCapstoneChoice(prev, archetypeEntry, picks));
+    const found = pendingArchetypeCapstoneFeature && archetypeViewFor(pendingArchetypeCapstoneFeature);
+    if (!found) return;
+    setCharacter((prev) => withSlot(prev, found.slot, (v) => applyArchetypeCapstoneChoice(v, found.entry, picks)));
     setPendingArchetypeCapstoneFeature(null);
   }
 
@@ -525,7 +576,7 @@ export default function CharacterSheet({ initial, onBack }: Props) {
       (a) => a.name === name && a.className === pendingArchetypeClass.name
     );
     if (match) {
-      setCharacter((prev) => applyArchetype(prev, match));
+      setCharacter((prev) => withSlot(prev, slotOfClass(prev, match.className), (v) => applyArchetype(v, match)));
     }
     setPendingArchetypeClass(null);
   }
@@ -548,11 +599,14 @@ export default function CharacterSheet({ initial, onBack }: Props) {
 
   function handleArchetypeFeatureChoiceConfirm(selections: string[][]) {
     if (!pendingArchetypeFeature) return;
-    const archetypeEntry = ARCHETYPES_CATALOG.find((a) => a.name === character.archetypeAppliedName);
-    if (!archetypeEntry) return;
-    const applied = applyArchetypeFeatureChoice(character, archetypeEntry, pendingArchetypeFeature.name, selections);
+    const found = archetypeViewFor(pendingArchetypeFeature);
+    if (!found) return;
+    const { slot, entry } = found;
+    const applied = withSlot(character, slot, (v) =>
+      applyArchetypeFeatureChoice(v, entry, pendingArchetypeFeature.name, selections)
+    );
     setCharacter(applied);
-    setPendingArchetypeFeature(pendingArchetypeFeatureChoice(applied, archetypeEntry));
+    setPendingArchetypeFeature(pendingArchetypeFeatureChoice(viewForSlot(applied, slot), entry));
   }
 
   function handleUpdateResource(key: string, current: number) {
@@ -603,7 +657,8 @@ export default function CharacterSheet({ initial, onBack }: Props) {
     const asiLevel = asiFeatLevel;
     setCharacter((prev) => {
       const next = addFeat(prev, pendingFeat, selections);
-      return asiLevel === null ? next : markAsiFeat(next, asiLevel);
+      if (asiLevel === null) return next;
+      return withSlot(next, slotOfClass(next, pendingAsi?.className ?? ""), (v) => markAsiFeat(v, asiLevel));
     });
     offerCompanionFor(pendingFeat.name);
     setPendingFeat(null);
@@ -1113,6 +1168,10 @@ export default function CharacterSheet({ initial, onBack }: Props) {
     onArchetypeCommit: handleArchetypeCommit,
     onBackgroundCommit: handleBackgroundCommit,
     archetypeOptions: currentClassArchetypes.map((a) => a.name),
+    onSecondClassPick: handleSecondClassPick,
+    onSecondLevel: handleSecondLevel,
+    onPrimaryLevel: (n: number) => setCharacter((prev) => setPrimaryLevel(prev, n)),
+    onRemoveSecondClass: handleRemoveSecondClass,
   };
 
   const SIMPLE_TITLES: Record<string, string> = {
@@ -1479,6 +1538,18 @@ export default function CharacterSheet({ initial, onBack }: Props) {
         />
       )}
 
+      {pendingSecondClass && (
+        <SecondClassDialog
+          classEntry={pendingSecondClass}
+          character={character}
+          onCancel={() => setPendingSecondClass(null)}
+          onConfirm={(selections) => {
+            setCharacter((prev) => applySecondClass(prev, pendingSecondClass, selections));
+            setPendingSecondClass(null);
+          }}
+        />
+      )}
+
       {shortRestOpen && (
         <ShortRestDialog
           character={character}
@@ -1532,7 +1603,7 @@ export default function CharacterSheet({ initial, onBack }: Props) {
         <ArchetypeChoiceDialog
           classEntry={pendingArchetypeClass}
           options={ARCHETYPES_CATALOG.filter((a) => a.className === pendingArchetypeClass.name)}
-          level={character.level}
+          level={classViewOf(character, pendingArchetypeClass.name)?.level ?? character.level}
           onCancel={() => setPendingArchetypeClass(null)}
           onConfirm={handleArchetypeChoiceConfirm}
         />
@@ -1555,7 +1626,7 @@ export default function CharacterSheet({ initial, onBack }: Props) {
           needed={pendingSubChoiceDef.needed}
           alreadyChosen={character.classSubChoicePicks[pendingSubChoiceDef.def.key] ?? []}
           skills={character.skills}
-          level={character.level}
+          level={classViewOf(character, pendingSubChoiceDef.def.className)?.level ?? character.level}
           onCancel={() => setPendingSubChoiceDef(null)}
           onConfirm={handleSubChoiceConfirm}
         />

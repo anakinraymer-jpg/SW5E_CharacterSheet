@@ -1,3 +1,4 @@
+import { classLevel } from "./multiclass";
 import type { Character, EquipmentItem, Weapon } from "./types";
 import { WEAPON_LOOKUP } from "./weaponLogic";
 import { armorCatalogMatch } from "./utils";
@@ -13,8 +14,9 @@ export const INFUSE_ITEM_TEXT =
   "At the end of a long rest, touch one unenhanced suit of armor, shield, or simple or martial weapon. Until the end of your next long rest, it grants +1 to AC (armor or shield) or +1 to attack and damage rolls (weapon). +2 at 10th level, +3 at 15th.";
 
 export function infuseItemBonus(c: Character): number {
-  if (c.classAppliedName !== "Engineer" || c.level < 2) return 0;
-  return c.level >= 15 ? 3 : c.level >= 10 ? 2 : 1;
+  const level = classLevel(c, "Engineer");
+  if (level < 2) return 0;
+  return level >= 15 ? 3 : level >= 10 ? 2 : 1;
 }
 
 // Simple or martial weapons only (no exotic weapons, no unarmed strike). Names not in the catalog are

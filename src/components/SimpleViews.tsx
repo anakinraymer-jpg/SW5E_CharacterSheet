@@ -1,3 +1,4 @@
+import { classSummary } from "../multiclass";
 import type { Character } from "../types";
 import { weaponTooltip } from "../simpleSummaries";
 import HoverInfo from "./HoverInfo";
@@ -7,7 +8,7 @@ import HoverInfo from "./HoverInfo";
 export function SimpleIdentity({ character, onOpen }: { character: Character; onOpen: () => void }) {
   const cells: [string, string][] = [
     ["Species", character.species],
-    ["Class", character.characterClass],
+    ["Class", classSummary(character)],
     ["Archetype", character.archetype],
     ["Level", String(character.level)],
   ];

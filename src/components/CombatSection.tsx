@@ -1,3 +1,4 @@
+import { classViewOf } from "../multiclass";
 import type { Character, EquipmentItem } from "../types";
 import { SKILL_ABILITY } from "../types";
 import type { ArmorCatalogEntry } from "../data/armor";
@@ -164,7 +165,7 @@ export default function CombatSection({
         </div>
       </div>
 
-      {character.classAppliedName === "Monk" && (
+      {classViewOf(character, "Monk") && (
         <div className="field">
           <label>Unarmored Defense Ability</label>
           <div className="power-type-toggle">

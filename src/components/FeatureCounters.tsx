@@ -1,5 +1,5 @@
 import type { Character } from "../types";
-import { applicableClassResources, resourceMaxBonus } from "../classFeatureLogic";
+import { applicableClassResources, resourceStats } from "../classFeatureLogic";
 import { itemCharges } from "../customItems";
 
 interface Props {
@@ -9,11 +9,9 @@ interface Props {
 
 // Limited-use features and item abilities near the top: tap the big button to use one, + to give one back.
 export default function FeatureCounters({ character, onUpdateResource }: Props) {
-  const idx = Math.max(1, Math.min(20, character.level || 1)) - 1;
   const counters = [
     ...applicableClassResources(character).map((def) => {
-      const max = (def.maxByLevel[idx] ?? 0) + resourceMaxBonus(character, def.key);
-      const die = def.dieByLevel?.[idx];
+      const { max, die } = resourceStats(character, def);
       const current = character.classResources.find((r) => r.key === def.key)?.current ?? max;
       return { key: def.key, label: def.label, name: die ? `${def.label} (${die})` : def.label, max, current };
     }),

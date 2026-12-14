@@ -14,11 +14,13 @@ import type {
 import { emptyAbilities0, isSkillName } from "./types";
 import { ABILITY_LABEL } from "./speciesLogic";
 import { resolveEquipmentParts } from "./equipmentLogic";
-import { effectiveMaxHp, forcePointsAbilityBonus, monkSubstituteAbility } from "./classFeatureLogic";
+import { applicableClassResources, effectiveMaxHp, forcePointsAbilityBonus, monkSubstituteAbility } from "./classFeatureLogic";
+import { CLASS_SUB_CHOICES_BY_CLASS } from "./data/classFeatureChoices";
+import { blankClassSlot, classViews, classViewOf, primaryLevel, withSlot } from "./multiclass";
 import { abilityModifier } from "./utils";
 import { revokeSkill, saveGrantedByOther } from "./grantOwnership";
 import { removeFeat } from "./featLogic";
-import { parseHitDicePools } from "./hp";
+import { formatHitDicePools, hitDiceStatus, parseHitDicePools } from "./hp";
 import { archetypeSavingThrows } from "./archetypeEffects";
 
 export interface UnarmoredDefenseBonus {
@@ -28,9 +30,17 @@ export interface UnarmoredDefenseBonus {
   abilityLabel: string; // e.g. "Constitution"
 }
 
-// Class/archetype-granted alternatives to the flat "10 + Dex" unarmored AC. Only one applies at
-// a time in practice (a character only has one class), so the first match wins.
+// Class/archetype-granted alternatives to the flat "10 + Dex" unarmored AC. A second class can't
+// grant another one, so the first class that has one wins.
 export function computeUnarmoredDefenseBonus(character: Character): UnarmoredDefenseBonus | null {
+  for (const view of classViews(character)) {
+    const bonus = unarmoredDefenseFor(view);
+    if (bonus) return bonus;
+  }
+  return null;
+}
+
+function unarmoredDefenseFor(character: Character): UnarmoredDefenseBonus | null {
   if (character.classAppliedName === "Berserker") {
     return {
       modifier: abilityModifier(character.abilities.con),
@@ -273,6 +283,12 @@ export function revertClass(original: Character): Character {
   for (const skillName of character.classSubChoiceGrantedSkills) {
     revokeSkill(skills, skillName, character, { except: "subChoice" });
   }
+  // With a second class, its picks, charges, points, hit dice and HP stay; the recalc adjusts them.
+  const multi = Boolean(character.otherClass);
+  const ownDefKeys = new Set((CLASS_SUB_CHOICES_BY_CLASS.get(character.classAppliedName) ?? []).map((d) => d.key));
+  const ownResourceKeys = new Set(applicableClassResources(character).map((d) => d.key));
+  const otherPicks = <T,>(record: Record<string, T>): Record<string, T> =>
+    multi ? Object.fromEntries(Object.entries(record).filter(([k]) => !ownDefKeys.has(k))) : {};
   const grantedEquipmentIds = new Set(character.classGrantedEquipmentIds);
   const grantedWeaponIds = new Set(character.classGrantedWeaponIds);
   const abilities = applyAbilityBonusDiff(character.abilities, character.classCapstoneBonus, emptyAbilities0());
@@ -285,18 +301,22 @@ export function revertClass(original: Character): Character {
     equipment: character.equipment.filter((item) => !grantedEquipmentIds.has(item.id)),
     weapons: character.weapons.filter((w) => !grantedWeaponIds.has(w.id)),
     // Class-driven numbers go back to a blank character's; HP is only reset if still untouched.
-    maxHp: character.maxHp === character.classGrantedBaseHp ? 10 : character.maxHp,
-    maxHpByLevel: {},
-    maxHpTrackedLevel: 1,
-    classGrantedBaseHp: null,
-    forcePoints: { current: 0, max: 0 },
-    techPoints: { current: 0, max: 0 },
-    hitDiceTotal: "1d8",
-    hitDiceRemaining: "1d8",
-    classSubChoicePicks: {},
-    classSubChoiceDetails: {},
+    ...(multi
+      ? {}
+      : {
+          maxHp: character.maxHp === character.classGrantedBaseHp ? 10 : character.maxHp,
+          maxHpByLevel: {},
+          maxHpTrackedLevel: 1,
+          classGrantedBaseHp: null,
+          forcePoints: { current: 0, max: 0 },
+          techPoints: { current: 0, max: 0 },
+          hitDiceTotal: "1d8",
+          hitDiceRemaining: "1d8",
+        }),
+    classSubChoicePicks: otherPicks(character.classSubChoicePicks),
+    classSubChoiceDetails: otherPicks(character.classSubChoiceDetails),
     classSubChoiceGrantedSkills: [],
-    classResources: [],
+    classResources: multi ? character.classResources.filter((r) => !ownResourceKeys.has(r.key)) : [],
     isRaging: false,
     classAppliedName: "",
     classSavingThrowsApplied: [],
@@ -388,6 +408,19 @@ export function applyClass(
   return next;
 }
 
+// Remember the Max HP the player had at each level they've visited, so lowering the level puts
+// back the HP they had there (and raising it again restores what they entered before).
+function hpForLevel(character: Character, level: number) {
+  const maxHpByLevel = { ...character.maxHpByLevel };
+  const trackedLevel = character.maxHpTrackedLevel || 1;
+  let currentMaxHp = character.maxHp;
+  if (level !== trackedLevel) {
+    maxHpByLevel[trackedLevel] = character.maxHp;
+    if (maxHpByLevel[level] !== undefined) currentMaxHp = maxHpByLevel[level];
+  }
+  return { maxHpByLevel, currentMaxHp };
+}
+
 export function recalcClassForLevel(character: Character, classEntry: ClassEntry): Character {
   const level = Math.max(1, Math.min(20, character.level || 1));
   const row = classEntry.levels[level - 1];
@@ -400,15 +433,7 @@ export function recalcClassForLevel(character: Character, classEntry: ClassEntry
   // player-tracked (rolled/averaged Hit Dice) from level 2 on.
   const level1BaseHp = classEntry.hitDie;
 
-  // Remember the Max HP the player had at each level they've visited, so lowering the level puts
-  // back the HP they had there (and raising it again restores what they entered before).
-  const maxHpByLevel = { ...character.maxHpByLevel };
-  const trackedLevel = character.maxHpTrackedLevel || 1;
-  let currentMaxHp = character.maxHp;
-  if (level !== trackedLevel) {
-    maxHpByLevel[trackedLevel] = character.maxHp;
-    if (maxHpByLevel[level] !== undefined) currentMaxHp = maxHpByLevel[level];
-  }
+  const { maxHpByLevel, currentMaxHp } = hpForLevel(character, level);
   const maxHpUntouched = currentMaxHp === 10 || currentMaxHp === character.classGrantedBaseHp;
   const maxHp = level === 1 && maxHpUntouched ? level1BaseHp : currentMaxHp;
   const classGrantedBaseHp = level === 1 ? level1BaseHp : character.classGrantedBaseHp;
@@ -478,15 +503,17 @@ function buildClassTraitsText(classEntry: ClassEntry, character: Character): str
   const level = Math.max(1, Math.min(20, character.level || 1));
   const row = classEntry.levels[level - 1];
   const lines: string[] = [];
-  lines.push(
-    `Hit Die: 1d${classEntry.hitDie} per level. Saving Throws: ${classEntry.savingThrows
-      .map((k) => ABILITY_LABEL[k])
-      .join(", ")}.`
-  );
+  const isSecond = character.classSavingThrowsApplied.length === 0 && Boolean(character.otherClass);
+  const saves = isSecond
+    ? "No new saving throws (second class)"
+    : `Saving Throws: ${classEntry.savingThrows.map((k) => ABILITY_LABEL[k]).join(", ")}`;
+  lines.push(`Hit Die: 1d${classEntry.hitDie} per level. ${saves}.`);
   const toolsText =
     character.classGrantedProficiencies.length > 0
       ? character.classGrantedProficiencies.join(", ")
-      : classEntry.toolProficiency;
+      : isSecond
+        ? "none from this class"
+        : classEntry.toolProficiency;
   lines.push(`Tools: ${toolsText}.`);
   if (row?.extra) lines.push(`Level ${level} resources — ${row.extra}`);
   lines.push(`Archetype (chosen at ${classEntry.archetypeLevel}rd level) — see the Archetype field for the full list of options, including Echoes of the Force archetypes.`);
@@ -740,6 +767,11 @@ export function markAsiFeat(character: Character, level: number): Character {
 
 // If this feat was taken instead of an ASI, frees that ASI so it can be chosen again.
 export function releaseAsiFeat(character: Character, featId: string): Character {
+  if (!character.secondClass) return releaseAsiFeatInClass(character, featId);
+  return withSlot(withSlot(character, 0, (v) => releaseAsiFeatInClass(v, featId)), 1, (v) => releaseAsiFeatInClass(v, featId));
+}
+
+function releaseAsiFeatInClass(character: Character, featId: string): Character {
   const entry = Object.entries(character.asiFeatIds ?? {}).find(([, id]) => id === featId);
   if (!entry) return character;
   const level = Number(entry[0]);
@@ -780,4 +812,151 @@ export function revertAsisAboveLevel(character: Character, newLevel: number): Ch
 
 export function emptyClassAbilityBonus() {
   return emptyAbilities0();
+}
+
+// --- Second class (multiclassing) ---
+
+const averageHp = (hitDie: number) => Math.floor(hitDie / 2) + 1;
+
+// Hit dice, Force/Tech points, level-granted saves and each class's text for a two-class character.
+export function recalcMulticlass(character: Character, entries: [ClassEntry, ClassEntry]): Character {
+  const level = Math.max(1, Math.min(20, character.level || 1));
+  const views = classViews(character);
+  const rows = views.map((v, i) => entries[i].levels[Math.max(1, Math.min(20, v.level)) - 1]);
+  const { maxHpByLevel, currentMaxHp } = hpForLevel(character, level);
+
+  // Dice of the same size share a pool; spent dice stay spent.
+  const pools = new Map<number, number>();
+  views.forEach((v, i) => pools.set(entries[i].hitDie, (pools.get(entries[i].hitDie) ?? 0) + v.level));
+  const before = hitDiceStatus(character.hitDiceTotal, character.hitDiceRemaining);
+  const spent = (sides: number) => {
+    const pool = before.find((p) => p.sides === sides);
+    return pool ? pool.total - pool.left : 0;
+  };
+  const total = [...pools].map(([sides, count]) => ({ sides, count }));
+
+  // Points from both classes add up; the ability modifier counts once.
+  const points = (key: "forcePoints" | "techPoints", mod: number) => {
+    const granted = rows.map((r) => r?.[key]).filter((n): n is number => n !== undefined);
+    const current = character[key];
+    if (granted.length === 0) return current;
+    const max = granted.reduce((a, b) => a + b, 0) + mod;
+    return { max, current: Math.max(0, Math.min(max, current.current + (max - current.max))) };
+  };
+
+  const savingThrows = { ...character.savingThrows };
+  for (const view of views) {
+    for (const key of view.classLevelSavingThrowsApplied) {
+      if (!character.classSavingThrowsApplied.includes(key) && !character.feats.some((f) => f.savingThrowGranted === key)) {
+        savingThrows[key] = false;
+      }
+    }
+  }
+  const levelSaves = [
+    ...new Set([
+      ...views.flatMap((v) => levelGrantedSavingThrows(v.classAppliedName, v.level)),
+      ...archetypeSavingThrows(character),
+    ]),
+  ];
+  for (const key of levelSaves) savingThrows[key] = true;
+
+  let next: Character = {
+    ...character,
+    savingThrows,
+    classLevelSavingThrowsApplied: levelSaves,
+    secondClass: { ...character.secondClass!, classLevelSavingThrowsApplied: [] },
+    hitDiceTotal: formatHitDicePools(total),
+    hitDiceRemaining: formatHitDicePools(total.map((p) => ({ sides: p.sides, count: Math.max(0, p.count - spent(p.sides)) }))),
+    maxHp: currentMaxHp,
+    maxHpByLevel,
+    maxHpTrackedLevel: level,
+    forcePoints: points("forcePoints", forcePointsAbilityBonus(character)),
+    techPoints: points("techPoints", abilityModifier(character.abilities.int)),
+  };
+  next.currentHp = Math.min(next.currentHp, effectiveMaxHp(next));
+  for (const slot of [0, 1] as const) {
+    next = withSlot(next, slot, (view) =>
+      recalcClassCapstone({ ...view, classTraitsText: buildClassTraitsText(entries[slot], view) }, entries[slot])
+    );
+  }
+  return next;
+}
+
+export interface SecondClassSelections {
+  skills: SkillName[];
+  tool: string; // "" when the class grants no tool
+}
+
+// Takes 1st level in a second class: no saving throws or starting gear, average HP for the level.
+export function applySecondClass(
+  character: Character,
+  classEntry: ClassEntry,
+  selections: SecondClassSelections
+): Character {
+  if (!character.classAppliedName || character.secondClass || character.level >= 20) return character;
+  if (classEntry.name === character.classAppliedName) return character;
+  const skills = { ...character.skills };
+  for (const sk of selections.skills) skills[sk] = { ...skills[sk], proficient: true };
+  const next: Character = {
+    ...character,
+    skills,
+    secondClass: {
+      ...blankClassSlot(),
+      characterClass: classEntry.name,
+      classAppliedName: classEntry.name,
+      classGrantedSkills: selections.skills,
+      classGrantedProficiencies: selections.tool ? [`${selections.tool} (Tool)`] : [],
+    },
+  };
+  return withAddedHp(next, 1, classEntry.hitDie);
+}
+
+// Changes the total level along with the second class, adding or removing average HP.
+function withAddedHp(character: Character, levels: number, hitDie: number): Character {
+  const level = character.level + levels;
+  return {
+    ...character,
+    level,
+    maxHp: Math.max(1, character.maxHp + levels * averageHp(hitDie)),
+    maxHpByLevel: {},
+    maxHpTrackedLevel: level,
+  };
+}
+
+export function setSecondClassLevel(character: Character, secondLevel: number, hitDie: number): Character {
+  const second = character.secondClass;
+  if (!second) return character;
+  const target = Math.max(1, Math.min(20 - primaryLevel(character), secondLevel));
+  if (target === second.level) return character;
+  const next = withAddedHp(character, target - second.level, hitDie);
+  return { ...next, secondClass: { ...second, level: target } };
+}
+
+export function setPrimaryLevel(character: Character, level: number): Character {
+  const second = character.secondClass?.level ?? 0;
+  const total = Math.max(1, Math.min(20 - second, level)) + second;
+  return total === character.level ? character : { ...character, level: total };
+}
+
+// Drops the second class with everything it granted, its levels and their average HP.
+export function removeSecondClass(character: Character, primary: ClassEntry, second: ClassEntry): Character {
+  if (!character.secondClass) return character;
+  const levels = character.secondClass.level;
+  const view = classViewOf(character, second.name);
+  const casts = (key: "forcePoints" | "techPoints", entry: ClassEntry) => entry.levels.some((r) => r[key] !== undefined);
+  const reverted = withSlot(character, 1, revertClass);
+  const level = reverted.level - levels;
+  const left = hitDiceStatus(reverted.hitDiceTotal, reverted.hitDiceRemaining).find((p) => p.sides === primary.hitDie);
+  let next: Character = {
+    ...withAddedHp({ ...reverted, secondClass: undefined }, 0, second.hitDie),
+    level,
+    maxHp: Math.max(1, reverted.maxHp - (view?.level ?? levels) * averageHp(second.hitDie)),
+    maxHpTrackedLevel: level,
+    hitDiceTotal: `${level}d${primary.hitDie}`,
+    hitDiceRemaining: `${Math.min(level, left?.left ?? level)}d${primary.hitDie}`,
+  };
+  for (const key of ["forcePoints", "techPoints"] as const) {
+    if (casts(key, second) && !casts(key, primary)) next = { ...next, [key]: { current: 0, max: 0 } };
+  }
+  return recalcClassForLevel(next, primary);
 }

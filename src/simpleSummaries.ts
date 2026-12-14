@@ -1,3 +1,4 @@
+import { classViews } from "./multiclass";
 import type { AbilityKey, Character, SkillName, Weapon } from "./types";
 import { SKILL_ABILITY, SKILL_LIST } from "./types";
 import { ABILITY_LABEL } from "./speciesLogic";
@@ -164,8 +165,10 @@ export function traitsSummary(c: Character): string[] {
   return cap(
     [
       ...textLines(`${c.speciesAppliedName} traits`, c.speciesTraitsText),
-      ...textLines(`${c.classAppliedName} features`, c.classTraitsText),
-      ...textLines(`${c.archetypeAppliedName} features`, c.archetypeTraitsText),
+      ...classViews(c).flatMap((v) => [
+        ...textLines(`${v.classAppliedName} features`, v.classTraitsText),
+        ...textLines(`${v.archetypeAppliedName} features`, v.archetypeTraitsText),
+      ]),
       ...(c.feats.length ? ["— Feats —", c.feats.map((f) => f.name).join(", ")] : []),
     ],
     22

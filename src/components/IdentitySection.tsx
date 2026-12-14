@@ -13,6 +13,7 @@ import {
 import PickerField from "./PickerField";
 import SectionHeader from "./SectionHeader";
 import NumberInput from "./NumberInput";
+import { primaryLevel } from "../multiclass";
 
 const ALIGNMENT_OPTIONS = ALIGNMENTS.map((name) => ({ name }));
 
@@ -21,7 +22,11 @@ interface Props {
   update: <K extends keyof Character>(key: K, value: Character[K]) => void;
   onSpeciesCommit: (value: string) => void;
   onClassCommit: (value: string) => void;
-  onArchetypeCommit: (value: string) => void;
+  onArchetypeCommit: (value: string, slot?: 0 | 1) => void;
+  onSecondClassPick: (name: string) => void;
+  onSecondLevel: (level: number) => void;
+  onPrimaryLevel: (level: number) => void;
+  onRemoveSecondClass: () => void;
   onBackgroundCommit: (value: string) => void;
   archetypeOptions: string[];
   collapsed: boolean;
@@ -34,6 +39,10 @@ export default function IdentitySection({
   onSpeciesCommit,
   onClassCommit,
   onArchetypeCommit,
+  onSecondClassPick,
+  onSecondLevel,
+  onPrimaryLevel,
+  onRemoveSecondClass,
   onBackgroundCommit,
   archetypeOptions,
   collapsed,
@@ -43,6 +52,7 @@ export default function IdentitySection({
     character.classAppliedName,
     archetypeOptions.length > 0 ? archetypeOptions : ARCHETYPES
   );
+  const second = character.secondClass;
   return (
     <section className="sheet-section identity-section">
       <SectionHeader title="Character" collapsed={collapsed} onToggle={onToggleSection} />
@@ -118,18 +128,77 @@ export default function IdentitySection({
         </div>
 
         <div className="field">
-          <label htmlFor="level">Level</label>
+          <label htmlFor="level">{second ? `${character.classAppliedName} Level` : "Level"}</label>
           <NumberInput
             emptyValue={1}
             id="level"
             min={1}
-            max={20}
-            value={character.level}
+            max={second ? 20 - second.level : 20}
+            value={primaryLevel(character)}
             onValue={(n) => {
-              if (n >= 1 && n <= 20) update("level", n);
+              if (n < 1 || n > 20) return;
+              if (second) onPrimaryLevel(n);
+              else update("level", n);
             }}
           />
         </div>
+
+        {second ? (
+          <>
+            <div className="field">
+              <label htmlFor="second-class">Second Class</label>
+              <div className="second-class-row">
+                <input id="second-class" type="text" value={second.characterClass} readOnly />
+                <button type="button" className="btn btn-secondary btn-small" onClick={onRemoveSecondClass}>
+                  Remove
+                </button>
+              </div>
+            </div>
+            <div className="field">
+              <label htmlFor="second-archetype">{second.classAppliedName} Archetype</label>
+              <PickerField
+                id="second-archetype"
+                title="Choose an archetype"
+                value={second.archetype}
+                options={archetypeOptionsFor(second.classAppliedName, ARCHETYPES)}
+                getDetails={archetypeDetails}
+                onPick={(name) => onArchetypeCommit(name, 1)}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="second-level">{second.classAppliedName} Level</label>
+              <NumberInput
+                emptyValue={1}
+                id="second-level"
+                min={1}
+                max={20 - primaryLevel(character)}
+                value={second.level}
+                onValue={(n) => {
+                  if (n >= 1) onSecondLevel(n);
+                }}
+              />
+            </div>
+            <div className="field">
+              <label>Total Level</label>
+              <div className="total-level">{character.level}</div>
+            </div>
+          </>
+        ) : (
+          character.classAppliedName &&
+          character.level < 20 && (
+            <div className="field">
+              <label htmlFor="second-class">Second Class</label>
+              <PickerField
+                id="second-class"
+                title="Add a second class"
+                value=""
+                options={CLASS_OPTIONS.filter((o) => o.name !== character.classAppliedName)}
+                getDetails={classDetails}
+                onPick={onSecondClassPick}
+              />
+            </div>
+          )
+        )}
 
         <div className="field">
           <label htmlFor="xp">Experience Points</label>

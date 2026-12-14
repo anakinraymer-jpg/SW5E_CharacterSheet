@@ -1,3 +1,4 @@
+import { multiclassMaxPowerText } from "../multiclass";
 import { grantedItemPowers } from "../customItems";
 import { useState } from "react";
 import type { Character, Power, PowerAlignment } from "../types";
@@ -159,6 +160,12 @@ export default function PowersSection({
       <SectionHeader title="Force & Tech Powers" collapsed={collapsed} onToggle={() => onToggleSection("powers")} />
       {!collapsed && (
       <>
+      {multiclassMaxPowerText(character) && (
+        <p className="section-hint">
+          Two classes: highest power level you can cast is {multiclassMaxPowerText(character)}. Pick known powers from
+          each class's own limits.
+        </p>
+      )}
       {itemPowers.length > 0 && (
         <div className="field field-wide">
           <label>Granted by equipped items</label>

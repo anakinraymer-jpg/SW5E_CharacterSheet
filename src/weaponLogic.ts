@@ -1,3 +1,4 @@
+import { classLevel, classViewOf } from "./multiclass";
 import type { Character, Weapon } from "./types";
 import { WEAPON_CATALOG } from "./data/weapons";
 import { MONK_WEAPON_NAMES } from "./data/classes";
@@ -60,7 +61,7 @@ function baseToHitAbility(character: Character, weaponName: string): { mod: numb
   const entry = WEAPON_LOOKUP.get(weaponName.trim().toLowerCase());
   if (!entry) return { mod: strMod, label: "Strength" };
   const isRanged = /blaster/i.test(entry.type);
-  const isMonk = character.classAppliedName === "Monk";
+  const isMonk = classViewOf(character, "Monk") !== undefined;
   const isMonkWeapon = entry.name === "Unarmed Strike" || MONK_WEAPON_NAME_SET.has(entry.name.toLowerCase());
 
   // Vow of Spirit is scoped to unarmed strikes/monk weapons specifically (its own text), but
@@ -111,8 +112,8 @@ export function isMeleeWeapon(weaponName: string): boolean {
 export function weaponDamageDisplay(character: Character, weapon: Weapon): { display: string; lines: string[] } {
   const { mod: abilityMod, label: abilityLabel } = toHitAbilityInfo(character, weapon.name);
   if (weapon.name.trim().toLowerCase() === "unarmed strike") {
-    const hasMartialArts = character.classAppliedName === "Monk" && monkRetainsUnarmoredBenefits(character);
-    const idx = Math.max(1, Math.min(20, character.level || 1)) - 1;
+    const hasMartialArts = monkRetainsUnarmoredBenefits(character);
+    const idx = Math.max(1, Math.min(20, classLevel(character, "Monk") || 1)) - 1;
     const martialArtsDie = MONK_MARTIAL_ARTS_DIE_BY_LEVEL[idx];
     const naturalWeapon = character.speciesNaturalWeapon;
     if (hasMartialArts) {

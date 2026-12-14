@@ -1,3 +1,4 @@
+import { classLevel } from "../multiclass";
 import { useState } from "react";
 import type { Character } from "../types";
 import { proficiencyBonus } from "../utils";
@@ -115,9 +116,9 @@ export default function ModificationsSection({ character, update, collapsedSecti
               <HoverInfo
                 title="Modification Slots"
                 lines={[
-                  `${perItem} slots per item at level ${character.level} (engineer table).`,
+                  `${perItem} slots per item at level ${classLevel(character, "Engineer")} (engineer table).`,
                   ...(slots > perItem && d.secondItem === "own-slots" ? ["Your second modified item has its own slots."] : []),
-                  ...(d.secondItem === "shared-slots" && character.level >= 9 ? ["Your two lightsabers share these slots."] : []),
+                  ...(d.secondItem === "shared-slots" && classLevel(character, "Engineer") >= 9 ? ["Your two lightsabers share these slots."] : []),
                 ]}
               >
                 <div className="readonly-box">
@@ -234,7 +235,7 @@ export default function ModificationsSection({ character, update, collapsedSecti
             {mods.length > 0 ? (
               <div className="armor-equip-list">
                 {mods.map((m) => {
-                  const effects = modEffects(m.option, character.level);
+                  const effects = modEffects(m.option, classLevel(character, "Engineer"));
                   return (
                     <div key={`${m.option.name}-${m.index}`} className="armor-equip-row is-readonly">
                       <span className="armor-equip-text">

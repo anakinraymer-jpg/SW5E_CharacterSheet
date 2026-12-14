@@ -1,3 +1,4 @@
+import { classViews } from "./multiclass";
 import type { Character, CraftingProject, CraftingState } from "./types";
 import type { EnhancedItemEntry } from "./data/enhancedItems";
 import { WEAPON_CATALOG } from "./data/weapons";
@@ -151,7 +152,8 @@ export function maxRarity(level: number): Rarity {
 }
 
 export function speedMultiplier(c: Character, tool: string): number {
-  return DOUBLE_SPEED.some((d) => d.tool === tool && c.archetypeAppliedName === d.archetype && c.level >= 3) ? 2 : 1;
+  const views = classViews(c);
+  return DOUBLE_SPEED.some((d) => d.tool === tool && views.some((v) => v.archetypeAppliedName === d.archetype && v.level >= 3)) ? 2 : 1;
 }
 
 // ---- Which tool crafts an enhanced item ----

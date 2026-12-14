@@ -1,3 +1,4 @@
+import { classLevel, classViewOf } from "./multiclass";
 import type { Character, ClassSubChoiceDef, ClassSubChoiceOption, EquipmentItem, SpeciesNaturalArmor, Weapon } from "./types";
 import { CLASS_SUB_CHOICES, ENGINEER_MOD_SLOTS_BY_LEVEL } from "./data/classFeatureChoices";
 import { WEAPON_CATALOG } from "./data/weapons";
@@ -38,13 +39,15 @@ export const MOD_DISCIPLINES: ModDiscipline[] = [
 
 const DEFS_BY_KEY = new Map(CLASS_SUB_CHOICES.map((d) => [d.key, d]));
 
+// Engineer levels (the only class with modifications).
 function levelOf(c: Character): number {
-  return Math.max(1, Math.min(20, c.level || 1));
+  return Math.max(1, Math.min(20, classLevel(c, "Engineer") || 1));
 }
 
 export function modDiscipline(c: Character): ModDiscipline | null {
-  if (c.classAppliedName !== "Engineer" || levelOf(c) < 3) return null;
-  return MOD_DISCIPLINES.find((d) => d.archetype === c.archetypeAppliedName) ?? null;
+  const engineer = classViewOf(c, "Engineer");
+  if (!engineer || levelOf(c) < 3) return null;
+  return MOD_DISCIPLINES.find((d) => d.archetype === engineer.archetypeAppliedName) ?? null;
 }
 
 export function modDef(d: ModDiscipline): ClassSubChoiceDef {
@@ -134,7 +137,7 @@ export function techPointPenaltySources(c: Character): { label: string; amount: 
     if (excess > 0) out.push({ label: `Modifications past proficiency bonus (${pb})`, amount: excess });
   }
   // Unstable Engineering: each override used past the proficiency bonus lowers the max until a long rest.
-  if (c.classAppliedName === "Engineer" && c.archetypeAppliedName === "Unstable Engineering") {
+  if (classViewOf(c, "Engineer")?.archetypeAppliedName === "Unstable Engineering") {
     const r = c.classResources.find((x) => x.key === "engineer-tinkercannon-overrides");
     const excess = r ? r.max - r.current - pb : 0;
     if (excess > 0) out.push({ label: `Overrides used past proficiency bonus (${pb})`, amount: excess });

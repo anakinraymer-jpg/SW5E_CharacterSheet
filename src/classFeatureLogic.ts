@@ -28,6 +28,7 @@ import { effectiveTechPointMax, modSpeedSources } from "./modifications";
 import { applicableArchetypeResources, archetypeResourceMaxBonus, hasArchetypeFeature } from "./archetypeEffects";
 import { activeEffectSpeedSources } from "./activeEffects";
 import { customSpeedSources } from "./customItems";
+import { classViews, classViewOf } from "./multiclass";
 
 const FEATS_BY_NAME = new Map(FEATS_CATALOG.map((f) => [f.name, f]));
 
@@ -97,10 +98,25 @@ function withArchetypeOptions(character: Character, def: ClassSubChoiceDef): Cla
 }
 
 export function applicableSubChoiceDefs(character: Character): ClassSubChoiceDef[] {
+  return classViews(character).flatMap(subChoiceDefsForView);
+}
+
+function subChoiceDefsForView(character: Character): ClassSubChoiceDef[] {
   const defs = CLASS_SUB_CHOICES_BY_CLASS.get(character.classAppliedName) ?? [];
   return defs
     .filter((d) => !d.archetypeName || d.archetypeName === character.archetypeAppliedName)
     .map((d) => withArchetypeOptions(character, d));
+}
+
+// The level that counts for a def: its own class's.
+function defIndex(character: Character, def: { className: string }): number {
+  return levelIndex(classViewOf(character, def.className) ?? character);
+}
+
+// A class resource's max (before bonuses) and die size at that class's level.
+export function resourceStats(character: Character, def: ClassResourceDef): { max: number; die: string | null | undefined } {
+  const idx = defIndex(character, def);
+  return { max: (def.maxByLevel[idx] ?? 0) + resourceMaxBonus(character, def.key), die: def.dieByLevel?.[idx] };
 }
 
 // Every option the character has picked across all applicable sub-choice defs (e.g. all chosen
@@ -120,7 +136,7 @@ export function allChosenSubChoiceOptions(character: Character): ClassSubChoiceO
 // Consular's Force Affinity "Bendu": both Wisdom and Charisma count instead of picking a side.
 export function hasBenduAffinity(character: Character): boolean {
   return (
-    character.classAppliedName === "Consular" &&
+    classViewOf(character, "Consular") !== undefined &&
     allChosenSubChoiceOptions(character).some((o) => o.name === "Bendu")
   );
 }
@@ -144,7 +160,7 @@ export function forceCastingAbilityKey(character: Character): "wis" | "cha" {
 // True while a Monk keeps their Martial Arts/Unarmored Movement benefits: unarmored and
 // shieldless, or (with Vow of the Sentry) in light/medium armor and still shieldless.
 export function monkRetainsUnarmoredBenefits(character: Character): boolean {
-  if (character.classAppliedName !== "Monk") return false;
+  if (!classViewOf(character, "Monk")) return false;
   const equippedArmor = character.equipment
     .filter((i) => i.equipped)
     .map((i) => armorCatalogMatch(i.name))
@@ -177,7 +193,7 @@ export function activeSpeedBonusSources(character: Character): { label: string; 
     if (o.speedBonus) sources.push({ label: o.name, amount: o.speedBonus });
   }
   if (monkRetainsUnarmoredBenefits(character)) {
-    const bonus = MONK_UNARMORED_MOVEMENT_BY_LEVEL[levelIndex(character)] ?? 0;
+    const bonus = MONK_UNARMORED_MOVEMENT_BY_LEVEL[levelIndex(classViewOf(character, "Monk")!)] ?? 0;
     if (bonus > 0) sources.push({ label: "Unarmored Movement", amount: bonus });
   }
   for (const cf of character.feats) {
@@ -213,14 +229,17 @@ export function activeHpBonusSources(character: Character): { label: string; amo
     sources.push({ label: character.speciesHpBonus.sourceLabel, amount: character.speciesHpBonus.perLevel * level });
   }
   for (const [archetype, hp] of Object.entries(HP_BONUS_ARCHETYPES)) {
-    if (hasArchetypeFeature(character, archetype, hp.level)) sources.push({ label: hp.label, amount: level });
+    const view = classViews(character).find((v) => hasArchetypeFeature(v, archetype, hp.level));
+    if (view) sources.push({ label: hp.label, amount: view.level });
   }
   for (const cf of character.feats) {
     const feat = FEATS_BY_NAME.get(cf.name);
     if (feat?.hpBonusPerLevel) sources.push({ label: feat.name, amount: feat.hpBonusPerLevel * level });
   }
-  for (const o of allChosenSubChoiceOptions(character)) {
-    if (o.hpBonusPerLevel) sources.push({ label: o.name, amount: o.hpBonusPerLevel * level });
+  for (const view of classViews(character)) {
+    for (const o of allChosenSubChoiceOptions(view)) {
+      if (o.hpBonusPerLevel) sources.push({ label: o.name, amount: o.hpBonusPerLevel * view.level });
+    }
   }
   return sources;
 }
@@ -293,11 +312,12 @@ const EXTRA_ATTACK_TIERS: Record<string, { level: number; attacks: number; label
 
 // The highest Extra-Attack tier the character currently qualifies for, or null if none (attacks = 1, the default, isn't worth showing).
 export function extraAttackInfo(character: Character): { attacks: number; label: string } | null {
-  const tiers = EXTRA_ATTACK_TIERS[character.classAppliedName];
-  if (!tiers) return null;
+  // Extra Attack from two classes doesn't add up: the better of the two counts.
   let best: { level: number; attacks: number; label: string } | null = null;
-  for (const tier of tiers) {
-    if (character.level >= tier.level && (!best || tier.level > best.level)) best = tier;
+  for (const view of classViews(character)) {
+    for (const tier of EXTRA_ATTACK_TIERS[view.classAppliedName] ?? []) {
+      if (view.level >= tier.level && (!best || tier.attacks > best.attacks)) best = tier;
+    }
   }
   return best;
 }
@@ -327,6 +347,10 @@ export function chosenDamageTypesFor(character: Character, optionName: string): 
 // or gated behind a specific sub-choice pick (e.g. Fyrnock's Leap only once that instinct is chosen).
 // Archetype features with limited uses (archetypeEffects.ts) are appended once their level is reached.
 export function applicableClassResources(character: Character): ClassResourceDef[] {
+  return classViews(character).flatMap(classResourcesForView);
+}
+
+function classResourcesForView(character: Character): ClassResourceDef[] {
   const defs = CLASS_RESOURCES_BY_CLASS.get(character.classAppliedName) ?? [];
   const classDefs = defs.filter((def) => {
     if (def.archetypeName && def.archetypeName !== character.archetypeAppliedName) return false;
@@ -405,10 +429,9 @@ export function resourceMaxBonus(character: Character, defKey: string): number {
 
 export function recalcClassResources(character: Character): Character {
   const defs = applicableClassResources(character);
-  const idx = levelIndex(character);
   const existingByKey = new Map(character.classResources.map((r) => [r.key, r]));
   const next: ClassResourceState[] = defs.map((def) => {
-    const max = (def.maxByLevel[idx] ?? 0) + resourceMaxBonus(character, def.key);
+    const { max } = resourceStats(character, def);
     const existing = existingByKey.get(def.key);
     if (!existing) return { key: def.key, current: max, max };
     const delta = max - existing.max;
@@ -423,7 +446,6 @@ export function recalcClassResources(character: Character): Character {
 // a class change).
 export function recalcClassSubChoices(character: Character): Character {
   const defs = applicableSubChoiceDefs(character);
-  const idx = levelIndex(character);
   const validKeys = new Set(defs.map((d) => d.key));
   const picks: Record<string, string[]> = {};
   const details: Record<string, ClassSubChoicePickDetail[]> = {};
@@ -434,7 +456,7 @@ export function recalcClassSubChoices(character: Character): Character {
     if (validKeys.has(key)) details[key] = detailsArr;
   }
   for (const def of defs) {
-    const max = subChoiceCountAt(character, def, idx);
+    const max = subChoiceCountAt(character, def, defIndex(character, def));
     // Drop picks the def no longer offers (a previous pursuit's discoveries), keeping details aligned.
     const offered = new Set(def.options.map((o) => o.name));
     const kept = (picks[def.key] ?? []).map((name, i) => ({ name, detail: (details[def.key] ?? [])[i] })).filter((p) => offered.has(p.name));
@@ -454,10 +476,9 @@ export function recalcClassSubChoices(character: Character): Character {
 // The next sub-choice def (if any) that has fewer picks than the current level allows.
 export function pendingSubChoice(character: Character): { def: ClassSubChoiceDef; needed: number } | null {
   const defs = applicableSubChoiceDefs(character);
-  const idx = levelIndex(character);
   for (const def of defs) {
     if (def.managedInPanel) continue;
-    const max = subChoiceCountAt(character, def, idx);
+    const max = subChoiceCountAt(character, def, defIndex(character, def));
     const have = (character.classSubChoicePicks[def.key] ?? []).length;
     if (have < max) return { def, needed: max - have };
   }
