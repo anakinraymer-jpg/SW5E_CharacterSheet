@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Character } from "../types";
 import { activeHpBonusSources, effectiveMaxHp } from "../classFeatureLogic";
 import { applyDamage, applyHealing } from "../hp";
+import { effectiveTechPointMax } from "../modifications";
 import Modal from "./Modal";
 import NumberInput from "./NumberInput";
 
@@ -11,6 +12,52 @@ interface Props {
 }
 
 const STEPS = [-5, -1, 1, 5];
+
+// Force and Tech points. Hidden for characters that have none.
+function PointBar({
+  kind,
+  label,
+  pool,
+  max,
+  onCurrent,
+}: {
+  kind: "force" | "tech";
+  label: string;
+  pool: Character["forcePoints"];
+  max: number;
+  onCurrent: (current: number) => void;
+}) {
+  const { current } = pool;
+  if (max <= 0 && current <= 0) return null;
+  const pct = max > 0 ? Math.max(0, Math.min(100, (current / max) * 100)) : 100;
+  // Regaining stops at the maximum, without pulling down a total already set above it.
+  const change = (d: number) =>
+    onCurrent(d < 0 ? Math.max(0, current + d) : Math.max(current, Math.min(max, current + d)));
+
+  return (
+    <div className="health-row">
+      <div className={`health-bar-track ${kind}-bar-track`}>
+        <div className="point-bar-fill" style={{ width: `${pct}%` }} />
+        <div className="health-bar-label">
+          {current} / {max} {label} Points
+        </div>
+      </div>
+      <div className="health-bar-controls">
+        {STEPS.map((d) => (
+          <button
+            key={d}
+            type="button"
+            className="btn btn-secondary btn-small"
+            aria-label={`${d > 0 ? "Regain" : "Spend"} ${Math.abs(d)} ${label} points`}
+            onClick={() => change(d)}
+          >
+            {d > 0 ? `+${d}` : `−${-d}`}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 export default function HealthBar({ character, update }: Props) {
   const max = effectiveMaxHp(character);
@@ -113,6 +160,21 @@ export default function HealthBar({ character, update }: Props) {
           ))}
         </div>
       </div>
+
+      <PointBar
+        kind="force"
+        label="Force"
+        pool={character.forcePoints}
+        max={character.forcePoints.max}
+        onCurrent={(current) => update("forcePoints", { ...character.forcePoints, current })}
+      />
+      <PointBar
+        kind="tech"
+        label="Tech"
+        pool={character.techPoints}
+        max={effectiveTechPointMax(character)}
+        onCurrent={(current) => update("techPoints", { ...character.techPoints, current })}
+      />
 
       {detailsOpen && (
         <Modal

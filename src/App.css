@@ -333,6 +333,19 @@ button.health-bar-track {
   transition: width 0.2s ease;
 }
 
+.point-bar-fill {
+  height: 100%;
+  transition: width 0.2s ease;
+}
+
+.force-bar-track .point-bar-fill {
+  background: #6b5bd6;
+}
+
+.tech-bar-track .point-bar-fill {
+  background: #c2701c;
+}
+
 .health-amount {
   display: flex;
   gap: 8px;
