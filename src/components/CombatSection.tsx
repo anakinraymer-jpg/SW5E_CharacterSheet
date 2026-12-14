@@ -23,28 +23,6 @@ interface Props {
   onToggleSection: (id: string) => void;
 }
 
-function DeathSavePips({
-  count,
-  onSet,
-}: {
-  count: number;
-  onSet: (n: number) => void;
-}) {
-  return (
-    <div className="death-save-pips">
-      {[1, 2, 3].map((n) => (
-        <button
-          key={n}
-          type="button"
-          className={`pip ${n <= count ? "pip-filled" : ""}`}
-          onClick={() => onSet(n === count ? n - 1 : n)}
-          aria-label={`Set ${n}`}
-        />
-      ))}
-    </div>
-  );
-}
-
 export default function CombatSection({
   character,
   update,
@@ -182,23 +160,6 @@ export default function CombatSection({
             type="text"
             value={character.specialMovement}
             onChange={(e) => update("specialMovement", e.target.value)}
-          />
-        </div>
-      </div>
-
-      <div className="death-saves">
-        <div className="death-saves-row">
-          <span>Death Saves — Successes</span>
-          <DeathSavePips
-            count={character.deathSaves.successes}
-            onSet={(n) => update("deathSaves", { ...character.deathSaves, successes: n })}
-          />
-        </div>
-        <div className="death-saves-row">
-          <span>Death Saves — Failures</span>
-          <DeathSavePips
-            count={character.deathSaves.failures}
-            onSet={(n) => update("deathSaves", { ...character.deathSaves, failures: n })}
           />
         </div>
       </div>

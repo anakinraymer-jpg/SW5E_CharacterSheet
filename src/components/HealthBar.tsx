@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Character } from "../types";
 import { activeHpBonusSources, effectiveMaxHp } from "../classFeatureLogic";
 import { applyDamage, applyHealing } from "../hp";
@@ -59,6 +59,35 @@ function PointBar({
   );
 }
 
+// Shown only at 0 HP. Tapping the last filled circle unfills it.
+function DeathSaveRow({
+  kind,
+  count,
+  onSet,
+}: {
+  kind: "Successes" | "Failures";
+  count: number;
+  onSet: (n: number) => void;
+}) {
+  return (
+    <div className={`death-saves-row death-${kind.toLowerCase()}`}>
+      <span>{kind}</span>
+      <div className="death-save-pips">
+        {[1, 2, 3].map((n) => (
+          <button
+            key={n}
+            type="button"
+            className={`pip ${n <= count ? "pip-filled" : ""}`}
+            aria-pressed={n <= count}
+            aria-label={`${kind} ${n}`}
+            onClick={() => onSet(n === count ? n - 1 : n)}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function HealthBar({ character, update }: Props) {
   const max = effectiveMaxHp(character);
   const pct = max > 0 ? Math.max(0, Math.min(100, (character.currentHp / max) * 100)) : 0;
@@ -68,6 +97,14 @@ export default function HealthBar({ character, update }: Props) {
   const [amount, setAmount] = useState("");
   const [mode, setMode] = useState<"damage" | "heal">("damage");
   const [detailsOpen, setDetailsOpen] = useState(false);
+
+  const { successes, failures } = character.deathSaves;
+  const down = max > 0 && character.currentHp <= 0;
+
+  // Any healing, from here, a rest or the popup, wipes the death saves.
+  useEffect(() => {
+    if (character.currentHp > 0 && (successes || failures)) update("deathSaves", { successes: 0, failures: 0 });
+  }, [character.currentHp, successes, failures, update]);
 
   function damage(n: number) {
     const next = applyDamage(character.currentHp, temp, n);
@@ -106,6 +143,24 @@ export default function HealthBar({ character, update }: Props) {
           ))}
         </div>
       </div>
+
+      {down && (
+        <div className="death-saves">
+          <div className="death-saves-title">
+            {failures >= 3 ? "Dead" : successes >= 3 ? "Stable" : "Death Saves"}
+          </div>
+          <DeathSaveRow
+            kind="Successes"
+            count={successes}
+            onSet={(n) => update("deathSaves", { ...character.deathSaves, successes: n })}
+          />
+          <DeathSaveRow
+            kind="Failures"
+            count={failures}
+            onSet={(n) => update("deathSaves", { ...character.deathSaves, failures: n })}
+          />
+        </div>
+      )}
 
       <form
         className="health-amount"

@@ -346,6 +346,26 @@ button.health-bar-track {
   background: #c2701c;
 }
 
+.health-bar-wrap .death-saves {
+  margin: 0;
+}
+
+.death-saves-title {
+  font-weight: 700;
+  text-align: center;
+}
+
+.health-bar-wrap .pip {
+  width: 30px;
+  height: 30px;
+  cursor: pointer;
+}
+
+.health-bar-wrap .death-failures .pip-filled {
+  background: var(--danger);
+  border-color: var(--danger);
+}
+
 .health-amount {
   display: flex;
   gap: 8px;
