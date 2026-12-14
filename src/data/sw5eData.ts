@@ -60,15 +60,7 @@ export const ARCHETYPES = [
 // Background names previously lived here as a flat list; superseded by the fully structured
 // src/data/backgrounds.ts (BACKGROUND_CATALOG).
 
-export const ALIGNMENTS = [
-  "Light I",
-  "Light II",
-  "Light III",
-  "Neutral",
-  "Dark I",
-  "Dark II",
-  "Dark III",
-];
+export const ALIGNMENTS = ["Light", "Dark", "Neutral", "None"];
 
 export const SIZES = ["Tiny", "Small", "Medium", "Large", "Huge", "Gargantuan"];
 

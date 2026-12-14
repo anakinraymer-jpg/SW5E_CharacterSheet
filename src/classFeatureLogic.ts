@@ -253,8 +253,8 @@ export function effectiveMaxHp(character: Character): number {
 const CLASS_RESOURCES_BY_KEY = new Map(CLASS_RESOURCES.map((def) => [def.key, def]));
 
 // A short rest refreshes everything marked "Short Rest" (class resource pools, and Combat Features'
-// Used boxes) and ends a Berserker's rage. A long rest includes all of that, plus everything marked
-// "Long Rest", full HP, cleared temp HP and death saves, and full Force/Tech points.
+// Used boxes), refills Tech points and ends a Berserker's rage. A long rest includes all of that,
+// plus everything marked "Long Rest", full HP, cleared temp HP and death saves, and full Force points.
 export function applyRest(character: Character, kind: "short" | "long"): Character {
   const refreshes = kind === "long" ? ["Short Rest", "Long Rest"] : ["Short Rest"];
   const classResources = character.classResources.map((r) => {
@@ -266,7 +266,8 @@ export function applyRest(character: Character, kind: "short" | "long"): Charact
   );
 
   if (kind === "short") {
-    return restCompanion({ ...character, classResources, combatFeatures, itemUsesSpent: refillItemCharges(character, "short"), isRaging: false, activeEffects: [], concentratingOn: "" }, "short");
+    const techPoints = { ...character.techPoints, current: effectiveTechPointMax({ ...character, classResources }) };
+    return restCompanion({ ...character, classResources, combatFeatures, techPoints, itemUsesSpent: refillItemCharges(character, "short"), isRaging: false, activeEffects: [], concentratingOn: "" }, "short");
   }
 
   return restCompanion(

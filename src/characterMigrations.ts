@@ -66,7 +66,14 @@ function repairBackgroundTracking(c: Character): Character {
   return c.backgroundFeature === expected ? { ...c, backgroundGrantedFeature: expected } : c;
 }
 
-export function autoRepair(c: Character): Character {
+// Alignment used to come in grades ("Light II"); it is now just Light, Dark, Neutral or None.
+function repairAlignment(c: Character): Character {
+  const graded = /^(Light|Dark) I{1,3}$/.exec(c.alignment ?? "");
+  return graded ? { ...c, alignment: graded[1] } : c;
+}
+
+export function autoRepair(input: Character): Character {
+  const c = repairAlignment(input);
   if ((c.dataVersion ?? 0) >= CURRENT_DATA_VERSION) return c;
   let next = repairCompanion(c);
   next = repairSpeciesMechanics(next);

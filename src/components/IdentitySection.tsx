@@ -16,8 +16,6 @@ import SectionHeader from "./SectionHeader";
 import NumberInput from "./NumberInput";
 import { primaryLevel } from "../multiclass";
 
-const ALIGNMENT_OPTIONS = ALIGNMENTS.map((name) => ({ name }));
-
 interface Props {
   character: Character;
   update: <K extends keyof Character>(key: K, value: Character[K]) => void;
@@ -234,14 +232,26 @@ export default function IdentitySection({
 
         <div className="field">
           <label htmlFor="alignment">Force Alignment</label>
-          <PickerField
+          <select
             id="alignment"
-            title="Choose a Force alignment"
-            value={character.alignment}
-            options={ALIGNMENT_OPTIONS}
-            allowCustom
-            onPick={(name) => update("alignment", name)}
-          />
+            value={character.alignment || "None"}
+            onChange={(e) => {
+              const alignment = e.target.value;
+              update("alignment", alignment);
+              // Light and Dark set the casting ability; Neutral and None leave the toggle as it is.
+              if (alignment === "Light") update("forceCastingAbility", "wis");
+              if (alignment === "Dark") update("forceCastingAbility", "cha");
+            }}
+          >
+            {!ALIGNMENTS.includes(character.alignment || "None") && (
+              <option value={character.alignment}>{character.alignment}</option>
+            )}
+            {ALIGNMENTS.map((a) => (
+              <option key={a} value={a}>
+                {a}
+              </option>
+            ))}
+          </select>
         </div>
 
         <div className="field">
