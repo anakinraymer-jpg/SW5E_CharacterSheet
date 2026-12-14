@@ -1,3 +1,4 @@
+import type { CrewRole } from "./crew";
 import type { Starship } from "./starship";
 export type AbilityKey = "str" | "dex" | "con" | "int" | "wis" | "cha";
 
@@ -681,6 +682,7 @@ export interface Character {
   combatFeatures: CombatFeature[];
 
   starship?: Starship; // the ship this character keeps, on its own page of the sheet
+  deployments?: CrewRole; // ship crew role; absent until the player sets one
 
   // Force / Tech
   forcePoints: { current: number; max: number };

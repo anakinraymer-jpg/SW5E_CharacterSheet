@@ -1,3 +1,4 @@
+import { restCrewRole } from "./crew";
 import { refillItemCharges } from "./customItems";
 import type {
   AbilityKey,
@@ -264,6 +265,9 @@ export function applyRest(character: Character, kind: "short" | "long"): Charact
   const combatFeatures = character.combatFeatures.map((f) =>
     refreshes.includes(f.refresh) ? { ...f, used: false } : f
   );
+
+  const crew = restCrewRole(character, kind);
+  if (crew) character = { ...character, deployments: crew };
 
   if (kind === "short") {
     const techPoints = { ...character.techPoints, current: effectiveTechPointMax({ ...character, classResources }) };

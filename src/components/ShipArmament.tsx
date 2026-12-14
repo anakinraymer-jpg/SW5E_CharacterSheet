@@ -14,6 +14,7 @@ import {
 } from "../starship";
 import { addWeapon, ammoCapacity, ammoFor, weaponCatalog, weaponNumbers, type ShipWeaponData } from "../shipWeapons";
 import { countMods } from "../shipMods";
+import type { ShipCrew } from "../crew";
 import NumberInput from "./NumberInput";
 
 interface Props {
@@ -111,7 +112,7 @@ export function ShipEquipment({ ship, stats, onChange }: Props) {
   );
 }
 
-export function ShipWeapons({ ship, stats, onChange }: Props) {
+export function ShipWeapons({ ship, stats, crew, onChange }: Props & { crew: ShipCrew[] }) {
   const catalog = weaponCatalog(ship);
   const categories = [...new Set(catalog.map((w) => w.category))];
   const hardpoints = countMods(ship.mods, "Hardpoint");
@@ -124,7 +125,7 @@ export function ShipWeapons({ ship, stats, onChange }: Props) {
   return (
     <>
       <div className="field">
-        <label htmlFor="ship-gunner">Gunner's proficiency bonus (0 without a deployment rank)</label>
+        <label htmlFor="ship-gunner">Proficiency bonus for weapons with no crew member chosen (0 without a deployment rank)</label>
         <NumberInput id="ship-gunner" min={0} max={6} value={ship.gunnerProficiency} onValue={(n) => n >= 0 && n <= 6 && onChange({ ...ship, gunnerProficiency: n })} />
       </div>
       <p className="section-hint">
@@ -148,7 +149,7 @@ export function ShipWeapons({ ship, stats, onChange }: Props) {
             </div>
           );
         }
-        return <WeaponCard key={w.id} ship={ship} stats={stats} weapon={w} data={data} patch={patch} remove={remove} />;
+        return <WeaponCard key={w.id} ship={ship} stats={stats} crew={crew} weapon={w} data={data} patch={patch} remove={remove} />;
       })}
 
       <div className="field">
@@ -175,6 +176,7 @@ export function ShipWeapons({ ship, stats, onChange }: Props) {
 function WeaponCard({
   ship,
   stats,
+  crew,
   weapon,
   data,
   patch,
@@ -182,12 +184,20 @@ function WeaponCard({
 }: {
   ship: Starship;
   stats: ShipStats;
+  crew: ShipCrew[];
   weapon: ShipWeapon;
   data: ShipWeaponData;
   patch: (id: string, change: Partial<ShipWeapon>) => void;
   remove: (id: string) => void;
 }) {
-  const n = weaponNumbers(ship, stats, data, weapon.ammoType);
+  const gunner = crew.find((m) => m.id === weapon.gunnerId);
+  const n = weaponNumbers(stats, data, weapon.ammoType, {
+    ship,
+    proficiency: gunner ? gunner.proficiency : ship.gunnerProficiency,
+    gunningStyles: gunner?.gunningStyles ?? [],
+  });
+  // Direct Controller: that station may use the crew member's Dexterity in place of the ship's Wisdom.
+  const direct = gunner && countMods(ship.mods, "Direct Controller") > 0 && !n.usesSave ? n.toHit - n.aim + gunner.dex : null;
   const capacity = ammoCapacity(stats, data);
   const hot = data.overheat > 0 && weapon.shots >= data.overheat;
   const empty = capacity > 0 && weapon.ammo <= 0;
@@ -208,11 +218,25 @@ function WeaponCard({
           <option value="Turret">Turret (all round)</option>
         </select>
       </div>
+      {crew.length > 0 && (
+        <div className="field">
+          <label htmlFor={`gunner-${id}`}>Gunner</label>
+          <select id={`gunner-${id}`} value={gunner?.id ?? ""} onChange={(e) => patch(id, { gunnerId: e.target.value || undefined })}>
+            <option value="">No one chosen</option>
+            {crew.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
       <p>
         <strong>{n.usesSave ? `DC ${n.dc} Dex save` : `${signed(n.toHit)} to hit`}</strong>
         {n.damage && ` · ${n.damage}`}
         {n.range && ` · ${n.range} ft`}
       </p>
+      {direct !== null && <p className="section-hint">With Direct Controller (gunner's Dexterity): {signed(direct)} to hit.</p>}
       <p className="section-hint">
         {data.properties}
         {(data.burst > 0 || data.rapid > 0) && ` · burst or rapid save DC ${n.dc}`}

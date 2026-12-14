@@ -1381,7 +1381,11 @@ export default function CharacterSheet({ initial, onBack }: Props) {
       )}
 
       {page === "ship" ? (
-        <StarshipPage starship={character.starship} onChange={(ship) => update("starship", ship)} />
+        <StarshipPage
+          character={character}
+          onChange={(ship) => update("starship", ship)}
+          onCrewChange={(role) => update("deployments", role)}
+        />
       ) : (
       <>
       <SectionNav items={navItems} onJump={jumpToSection} />

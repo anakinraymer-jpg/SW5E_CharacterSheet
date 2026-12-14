@@ -1,5 +1,5 @@
 // The Starship page of a character sheet: the ship this character keeps (character.starship).
-import { useState, type ChangeEvent, type ReactNode } from "react";
+import { useMemo, useState, type ChangeEvent, type ReactNode } from "react";
 import { SHIP_CONDITIONS, SHIP_SIZE_DATA } from "../data/starships";
 import {
   SHIP_ABILITIES,
@@ -24,14 +24,19 @@ import {
   type ShipStats,
   type Starship,
 } from "../starship";
-import { downloadJson } from "../storage";
+import { downloadJson, loadAllCharacters } from "../storage";
+import { resolveCrew, type CrewRole } from "../crew";
+import type { Character } from "../types";
+import CrewRoleBlock from "./CrewRole";
+import ShipStations from "./ShipStations";
 import NumberInput from "./NumberInput";
 import { ShipEquipment, ShipWeapons } from "./ShipArmament";
 import ShipModifications from "./ShipModifications";
 
 interface Props {
-  starship: Starship | undefined;
+  character: Character;
   onChange: (ship: Starship | undefined) => void;
+  onCrewChange: (role: CrewRole) => void;
 }
 
 const FILE_TYPE = "sw5e-starship";
@@ -63,8 +68,11 @@ function readShipFile(file: File): Promise<Starship> {
   });
 }
 
-export default function StarshipPage({ starship, onChange }: Props) {
+export default function StarshipPage({ character, onChange, onCrewChange }: Props) {
+  const starship = character.starship;
   const [error, setError] = useState("");
+  // Saved characters, with the open one as it is right now.
+  const characters = useMemo(() => [character, ...loadAllCharacters().filter((c) => c.id !== character.id)], [character]);
 
   function importShip(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -86,8 +94,15 @@ export default function StarshipPage({ starship, onChange }: Props) {
     </label>
   );
 
+  const myRole = (
+    <Block title="My crew role">
+      <CrewRoleBlock character={character} onChange={onCrewChange} />
+    </Block>
+  );
+
   if (!starship) {
     return (
+      <div className="ship-page">
       <section className="sheet-section ship-section">
         <h2 className="ship-heading">Starship</h2>
         <p className="section-hint">
@@ -101,11 +116,14 @@ export default function StarshipPage({ starship, onChange }: Props) {
         </div>
         {error && <p className="section-hint">{error}</p>}
       </section>
+      {myRole}
+      </div>
     );
   }
 
   const ship = normalizeStarship(starship);
   const stats = shipStats(ship, SHIP_SIZE_DATA);
+  const crew = resolveCrew(ship.crew, characters);
   const set = <K extends keyof Starship>(key: K, value: Starship[K]) => onChange({ ...ship, [key]: value });
 
   return (
@@ -135,8 +153,12 @@ export default function StarshipPage({ starship, onChange }: Props) {
 
       <Status ship={ship} stats={stats} onChange={onChange} />
 
+      <Block title="Crew stations">
+        <ShipStations ship={ship} stats={stats} crew={crew} characters={characters} onChange={onChange} />
+      </Block>
+
       <Block title="Weapons">
-        <ShipWeapons ship={ship} stats={stats} onChange={onChange} />
+        <ShipWeapons ship={ship} stats={stats} crew={crew} onChange={onChange} />
       </Block>
 
       <Block title="Power and hyperdrive">
@@ -232,13 +254,15 @@ export default function StarshipPage({ starship, onChange }: Props) {
         {ship.tier === 0 && <p className="section-hint">Features unlock from tier 1.</p>}
       </Block>
 
+      {myRole}
+
       <Block title="Ship notes">
         <textarea rows={4} aria-label="Ship notes" value={ship.notes} onChange={(e) => set("notes", e.target.value)} />
         <div className="ship-actions">
           <button
             type="button"
             className="btn btn-secondary"
-            onClick={() => downloadJson({ type: FILE_TYPE, ship }, `${ship.name.trim().replace(/[^a-z0-9]+/gi, "_") || "starship"}.sw5e-ship.json`)}
+            onClick={() => downloadJson({ type: FILE_TYPE, ship: { ...ship, crew } }, `${ship.name.trim().replace(/[^a-z0-9]+/gi, "_") || "starship"}.sw5e-ship.json`)}
           >
             Export ship
           </button>

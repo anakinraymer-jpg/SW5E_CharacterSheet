@@ -1,4 +1,5 @@
 // Starship rules (stage 1): derived numbers, damage, dice and rests. No React here.
+import type { ShipCrew } from "./crew";
 import { modEffects, type ShipMod } from "./shipMods";
 
 // Role stats and feature text come from data/starships.ts; the size tables below are from the
@@ -71,6 +72,8 @@ export interface Starship {
   // Stage 3
   mods: ShipMod[];
   selfInstall?: boolean; // the crew does the work, at half cost
+  // Stage 4
+  crew: ShipCrew[];
 }
 
 export interface ShipWeapon {
@@ -80,6 +83,7 @@ export interface ShipWeapon {
   ammoType: string;
   ammo: number;
   shots: number; // since last cooled
+  gunnerId?: string; // crew member firing it; absent = the typed gunner bonus
 }
 
 export type PowerStore = "central" | "communications" | "engines" | "shields" | "sensors" | "weapons";
@@ -245,6 +249,7 @@ export function newStarship(): Starship {
     powerDice: {},
     gunnerProficiency: 0,
     mods: [],
+    crew: [],
   };
 }
 
@@ -265,6 +270,7 @@ export function normalizeStarship(raw: Partial<Starship>): Starship {
     weapons: Array.isArray(ship.weapons) ? ship.weapons : [],
     powerDice: { ...ship.powerDice },
     mods: Array.isArray(ship.mods) ? ship.mods : [],
+    crew: Array.isArray(ship.crew) ? ship.crew : [],
   };
 }
 

@@ -52,11 +52,20 @@ export function ammoCapacity(stats: ShipStats, weapon: ShipWeaponData): number {
 }
 
 // What one crew member needs to fire this weapon.
-export function weaponNumbers(ship: Starship, stats: ShipStats, weapon: ShipWeaponData, ammoType: string) {
+export function weaponNumbers(
+  stats: ShipStats,
+  weapon: ShipWeaponData,
+  ammoType: string,
+  gunner: { proficiency: number; gunningStyles: string[]; ship: Starship }
+) {
+  const { ship } = gunner;
+  // Gunning styles: Cannoneer (primary) adds to damage and DC, Heavy Gunner (secondary) to attack and DC.
+  const cannoneer = weapon.category === "Primary" && gunner.gunningStyles.includes("Cannoneer") ? 2 : 0;
+  const heavy = weapon.category === "Secondary" && gunner.gunningStyles.includes("Heavy Gunner") ? 2 : 0;
   const usesSave = weapon.category === "Tertiary" || weapon.category === "Quaternary";
   const saturate = /saturate/i.test(weapon.properties);
   const aim = saturate ? Math.max(stats.mods.str, stats.mods.wis) : stats.mods.wis;
-  const toHit = ship.gunnerProficiency + aim + stats.attackBonus;
+  const toHit = gunner.proficiency + aim + stats.attackBonus + heavy;
 
   const ammo = usesSave ? SHIP_AMMUNITION.find((a) => a.name === ammoType) : undefined;
   let dice = weapon.damage;
@@ -65,7 +74,7 @@ export function weaponNumbers(ship: Starship, stats: ShipStats, weapon: ShipWeap
     dice = small ? `${isHuge(ship) ? big : small} ${type}` : ammo.damage;
   }
 
-  let flat = stats.damageBonus;
+  let flat = stats.damageBonus + cannoneer;
   if (!usesSave) {
     flat += stats.mods.str;
     if (/\bheavy\b/i.test(weapon.properties)) flat += Math.max(1, Math.ceil(stats.mods.str / 2));
@@ -76,7 +85,8 @@ export function weaponNumbers(ship: Starship, stats: ShipStats, weapon: ShipWeap
   return {
     usesSave,
     toHit,
-    dc: 8 + toHit,
+    dc: 8 + toHit + cannoneer,
+    aim,
     damage,
     range: (ammo?.properties || weapon.properties).match(/range (\d+\/\d+)/i)?.[1] ?? "",
     ammoText: ammo ? [ammo.properties, ammo.text].filter(Boolean).join(" ") : "",
