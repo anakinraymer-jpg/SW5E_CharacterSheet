@@ -517,8 +517,7 @@ export default function CharacterSheet({ initial, onBack }: Props) {
   }
 
   function handleClassLevel(slot: SlotIndex, level: number) {
-    const entry = classEntries(character)?.[slot];
-    if (entry) setCharacter((prev) => setClassLevel(prev, slot, level, entry.hitDie));
+    setCharacter((prev) => setClassLevel(prev, slot, level));
   }
 
   // Which class (by slot) an archetype feature belongs to.

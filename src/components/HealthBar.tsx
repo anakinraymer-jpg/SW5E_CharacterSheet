@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import type { Character } from "../types";
 import { activeHpBonusSources, effectiveMaxHp } from "../classFeatureLogic";
-import { applyDamage, applyHealing } from "../hp";
+import { applyDamage, applyHealing, hitDiceStatus, setHitDiceLeft } from "../hp";
+import { classViews, isMulticlass } from "../multiclass";
 import { effectiveTechPointMax } from "../modifications";
 import Modal from "./Modal";
 import NumberInput from "./NumberInput";
@@ -272,6 +273,31 @@ export default function HealthBar({ character, update }: Props) {
             </div>
           </div>
           <div className="hp-grid">
+            {isMulticlass(character) ? (
+              hitDiceStatus(character.hitDiceTotal, character.hitDiceRemaining).map((d, pool) => {
+                const owner = classViews(character)[pool]?.classAppliedName ?? "";
+                return (
+                  <div className="field" key={pool}>
+                    <label htmlFor={`hit-dice-${pool}`}>
+                      {owner} d{d.sides} left (of {d.total})
+                    </label>
+                    <NumberInput
+                      id={`hit-dice-${pool}`}
+                      min={0}
+                      max={d.total}
+                      value={d.left}
+                      onValue={(n) =>
+                        update(
+                          "hitDiceRemaining",
+                          setHitDiceLeft(character.hitDiceTotal, character.hitDiceRemaining, pool, n)
+                        )
+                      }
+                    />
+                  </div>
+                );
+              })
+            ) : (
+              <>
             <div className="field">
               <label htmlFor="hit-dice-total">Hit Dice (Max)</label>
               <input
@@ -290,8 +316,12 @@ export default function HealthBar({ character, update }: Props) {
                 onChange={(e) => update("hitDiceRemaining", e.target.value)}
               />
             </div>
+              </>
+            )}
           </div>
-          <p className="section-hint">Multiclassed? List each die size, for example 3d10 + 2d6.</p>
+          {!isMulticlass(character) && (
+            <p className="section-hint">Multiclassed? List each die size, for example 3d10 + 2d6.</p>
+          )}
         </Modal>
       )}
     </div>

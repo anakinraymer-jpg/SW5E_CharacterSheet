@@ -5,7 +5,6 @@ import { CLASSES_CATALOG } from "../data/classes";
 import { classViews, MULTICLASS_GRANTS, unmetPrerequisites } from "../multiclass";
 import type { NewClassSelections } from "../classLogic";
 import Modal from "./Modal";
-import NumberInput from "./NumberInput";
 
 interface Props {
   character: Character;
@@ -19,7 +18,7 @@ export default function LevelUpDialog({ character, onCancel, onLevelUp, onAddCla
   const taken = classViews(character);
   const newClasses = CLASSES_CATALOG.filter((c) => !taken.some((v) => v.classAppliedName === c.name));
   const [name, setName] = useState(taken.length === 1 ? taken[0].classAppliedName : "");
-  const [roll, setRoll] = useState<number | null>(null); // null = use the average
+  const [roll, setRoll] = useState(""); // the player's own hit die roll
   const [skills, setSkills] = useState<string[]>([]);
   const [tool, setTool] = useState("");
 
@@ -28,7 +27,8 @@ export default function LevelUpDialog({ character, onCancel, onLevelUp, onAddCla
   const isNew = Boolean(entry) && slot < 0;
   const grant = isNew ? MULTICLASS_GRANTS[name] : undefined;
   const average = entry ? Math.floor(entry.hitDie / 2) + 1 : 0;
-  const hpGain = roll ?? average;
+  const hpGain = Math.floor(Number(roll));
+  const rollOk = Boolean(entry) && hpGain >= 1 && hpGain <= entry!.hitDie;
 
   const skillPicks = Array.from({ length: grant?.skills ?? 0 }, (_, i) => skills[i] ?? "");
   const skillOptions = (grant?.anySkill ? SKILL_LIST : ((entry?.skillChoice.options ?? []) as SkillName[])).filter(
@@ -40,11 +40,11 @@ export default function LevelUpDialog({ character, onCancel, onLevelUp, onAddCla
     : [];
   const gains = grant ? [...grant.armor, ...grant.weapons.map((w) => w.label)] : [];
   const complete =
-    Boolean(entry) && skillPicks.every(Boolean) && new Set(skillPicks).size === skillPicks.length && (!toolDef || tool);
+    rollOk && skillPicks.every(Boolean) && new Set(skillPicks).size === skillPicks.length && (!toolDef || tool);
 
   function pickClass(next: string) {
     setName(next);
-    setRoll(null);
+    setRoll("");
     setSkills([]);
     setTool("");
   }
@@ -148,11 +148,21 @@ export default function LevelUpDialog({ character, onCancel, onLevelUp, onAddCla
 
       {entry && (
         <div className="choice-group">
-          <div className="choice-group-label">Hit points gained (d{entry.hitDie})</div>
+          <label className="choice-group-label" htmlFor="level-up-roll">
+            Your d{entry.hitDie} roll
+          </label>
           <div className="choice-group-hint">
-            {average} is the average; type your roll instead. Constitution is added for you.
+            Added to your Rolled HP total; Constitution is added for you. (Average is {average}.)
           </div>
-          <NumberInput min={1} max={entry.hitDie} emptyValue={average} value={hpGain} onValue={setRoll} />
+          <input
+            id="level-up-roll"
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={entry.hitDie}
+            value={roll}
+            onChange={(e) => setRoll(e.target.value)}
+          />
         </div>
       )}
     </Modal>

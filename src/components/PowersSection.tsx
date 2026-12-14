@@ -1,4 +1,5 @@
 import { multiclassMaxPowerText } from "../multiclass";
+import CastDialog from "./CastDialog";
 import { grantedItemPowers } from "../customItems";
 import { useState } from "react";
 import type { Character, Power, PowerAlignment } from "../types";
@@ -62,6 +63,7 @@ export default function PowersSection({
   const collapsed = !!collapsedSections["powers"];
   const [activeType, setActiveType] = useState<Power["type"]>("Force");
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [casting, setCasting] = useState<Power | null>(null);
 
   // One concentration power at a time; picking another replaces it. Raging prevents it.
   function toggleConcentration(name: string) {
@@ -401,6 +403,11 @@ export default function PowersSection({
                     C
                   </button>
                 )}
+                {power.level > 0 && (
+                  <button type="button" className="btn btn-secondary btn-small" onClick={() => setCasting(power)}>
+                    Cast
+                  </button>
+                )}
                 <button
                   className="btn btn-danger btn-small"
                   title="Remove power"
@@ -427,6 +434,22 @@ export default function PowersSection({
           );
         })}
       </div>
+
+      {casting && (
+        <CastDialog
+          character={character}
+          power={casting}
+          onCancel={() => setCasting(null)}
+          onCast={(cost) => {
+            const key = casting.type === "Force" ? "forcePoints" : "techPoints";
+            update(key, { ...character[key], current: Math.max(0, character[key].current - cost) });
+            if (isConcentrationPower(casting.name, casting.type) && character.concentratingOn !== casting.name) {
+              toggleConcentration(casting.name);
+            }
+            setCasting(null);
+          }}
+        />
+      )}
 
       <button className="btn btn-secondary" onClick={() => setPickerOpen(true)}>
         + Add {activeType} Power

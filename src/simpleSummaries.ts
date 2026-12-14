@@ -1,4 +1,5 @@
-import { classViews } from "./multiclass";
+import { classViews, isMulticlass } from "./multiclass";
+import { hitDiceStatus } from "./hp";
 import type { AbilityKey, Character, SkillName, Weapon } from "./types";
 import { SKILL_ABILITY, SKILL_LIST } from "./types";
 import { ABILITY_LABEL } from "./speciesLogic";
@@ -57,7 +58,11 @@ export function combatSummary(c: Character): string[] {
   const passive = (skill: SkillName) => 10 + skillBonus(c, skill) + observant;
   return [
     `HP: ${c.currentHp} / ${effectiveMaxHp(c)}${c.tempHp > 0 ? ` (+${c.tempHp} temp)` : ""}`,
-    `Hit Dice: ${c.hitDiceRemaining} of ${c.hitDiceTotal}`,
+    isMulticlass(c)
+      ? `Hit Dice: ${hitDiceStatus(c.hitDiceTotal, c.hitDiceRemaining)
+          .map((d, i) => `${classViews(c)[i]?.classAppliedName} ${d.left}/${d.total}d${d.sides}`)
+          .join(", ")}`
+      : `Hit Dice: ${c.hitDiceRemaining} of ${c.hitDiceTotal}`,
     `Passive Perception: ${passive("Perception")} · Investigation: ${passive("Investigation")}`,
     `Proficiency Bonus: ${formatModifier(pb)}`,
     c.vision ? `Vision: ${c.vision}` : "",

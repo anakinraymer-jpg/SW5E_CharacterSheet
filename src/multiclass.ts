@@ -206,17 +206,22 @@ const CASTER_CLASSES: Record<string, { type: "Force" | "Tech"; max: number }> = 
 
 const ORDINAL = ["", "1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th"];
 
+// Highest power level a multiclassed character can cast, 0 if no casting class of that type.
+export function multiclassMaxPowerLevel(c: Character, type: "Force" | "Tech"): number {
+  if (!isMulticlass(c)) return 0;
+  const sum = classViews(c).reduce((n, v) => {
+    const caster = CASTER_CLASSES[v.classAppliedName];
+    return caster?.type === type ? n + (caster.max / 9) * v.level : n;
+  }, 0);
+  return Math.min(9, Math.ceil(Math.floor(sum + 0.001) / 2));
+}
+
 // "Force 3rd, Tech 1st" for a multiclassed character with any casting class; "" otherwise.
 export function multiclassMaxPowerText(c: Character): string {
-  if (!isMulticlass(c)) return "";
   return (["Force", "Tech"] as const)
     .map((type) => {
-      const sum = classViews(c).reduce((n, v) => {
-        const caster = CASTER_CLASSES[v.classAppliedName];
-        return caster?.type === type ? n + (caster.max / 9) * v.level : n;
-      }, 0);
-      const casterLevel = Math.floor(sum + 0.001);
-      return casterLevel > 0 ? `${type} ${ORDINAL[Math.min(9, Math.ceil(casterLevel / 2))]}` : "";
+      const level = multiclassMaxPowerLevel(c, type);
+      return level > 0 ? `${type} ${ORDINAL[level]}` : "";
     })
     .filter(Boolean)
     .join(", ");

@@ -1,7 +1,8 @@
 import { useState } from "react";
 import type { Character } from "../types";
 import { effectiveMaxHp } from "../classFeatureLogic";
-import { applyHealing, hitDiceStatus, spendHitDie } from "../hp";
+import { applyHealing, hitDiceStatus, setHitDiceLeft } from "../hp";
+import { classViews, isMulticlass } from "../multiclass";
 import { abilityModifier, formatModifier } from "../utils";
 import Modal from "./Modal";
 
@@ -21,14 +22,18 @@ export default function ShortRestDialog({ character, update, onCancel, onFinish 
   const available = dice.reduce((n, d) => n + d.left, 0);
   const total = dice.reduce((n, d) => n + d.total, 0);
 
+  // Multiclassed, each pool belongs to a class, in order.
+  const owners = isMulticlass(character) ? classViews(character).map((v) => v.classAppliedName) : [];
+
   // Spends one die: the typed roll if there is one, otherwise the sheet rolls it.
-  function spend(sides: number) {
+  function spend(pool: number) {
+    const { sides, left } = dice[pool];
     const typed = Math.floor(Number(roll));
     const rolled = typed >= 1 && typed <= sides ? typed : 1 + Math.floor(Math.random() * sides);
     const healed = applyHealing(character.currentHp, max, Math.max(0, rolled + conMod));
     setLast(`Rolled ${rolled} on a d${sides} ${formatModifier(conMod)}: healed ${healed - character.currentHp}.`);
     update("currentHp", healed);
-    update("hitDiceRemaining", spendHitDie(character.hitDiceTotal, character.hitDiceRemaining, sides));
+    update("hitDiceRemaining", setHitDiceLeft(character.hitDiceTotal, character.hitDiceRemaining, pool, left - 1));
     setRoll("");
   }
 
@@ -69,15 +74,15 @@ export default function ShortRestDialog({ character, update, onCancel, onFinish 
         />
       </div>
       <div className="choice-selects">
-        {dice.map((d) => (
+        {dice.map((d, i) => (
           <button
-            key={d.sides}
+            key={i}
             type="button"
             className="btn btn-secondary"
             disabled={d.left === 0 || (Number(roll) > d.sides)}
-            onClick={() => spend(d.sides)}
+            onClick={() => spend(i)}
           >
-            Spend d{d.sides} ({d.left} of {d.total})
+            Spend {owners[i] ? `${owners[i]} ` : ""}d{d.sides} ({d.left} of {d.total})
           </button>
         ))}
       </div>

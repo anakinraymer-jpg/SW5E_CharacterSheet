@@ -606,6 +606,8 @@ export interface Character {
   // Class/archetype trait application state
   classAppliedName: string;
   extraClasses?: ClassSlot[]; // classes beyond the first; absent when single-classed. `level` above is the total
+  // Hit points entered at each level-up, so lowering or removing a class takes the same ones back.
+  hpRolls?: { className: string; level: number; hp: number }[];
   otherClasses?: ClassSlot[]; // never saved: the other classes while a rule runs on one class (multiclass.ts)
   classSavingThrowsApplied: AbilityKey[];
   classLevelSavingThrowsApplied: AbilityKey[]; // saves granted by a level threshold (e.g. Operative's Slippery Mind), re-evaluated every level change rather than fixed at class-apply time

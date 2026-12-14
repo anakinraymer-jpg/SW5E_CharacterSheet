@@ -2798,3 +2798,9 @@ button.health-bar-track {
   padding: 10px 12px;
   margin-bottom: 12px;
 }
+
+.cast-levels {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}

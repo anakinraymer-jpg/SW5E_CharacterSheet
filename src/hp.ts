@@ -14,23 +14,30 @@ export function formatHitDicePools(pools: HitDicePool[]): string {
   return pools.map((p) => `${p.count}d${p.sides}`).join(" + ");
 }
 
-// Every die size in the total, with how many of each are still unspent.
+// Each pool in the total (one per class when multiclassed), with how many dice are still unspent.
+// "Remaining" lists the pools in the same order; older or hand-typed text is matched by die size.
 export function hitDiceStatus(total: string, remaining: string): { sides: number; total: number; left: number }[] {
-  const sum = (pools: HitDicePool[], sides: number) =>
-    pools.filter((p) => p.sides === sides).reduce((n, p) => n + p.count, 0);
   const all = parseHitDicePools(total);
   const rest = parseHitDicePools(remaining);
-  return [...new Set(all.map((p) => p.sides))].map((sides) => ({
-    sides,
-    total: sum(all, sides),
-    left: Math.min(sum(all, sides), sum(rest, sides)),
-  }));
+  if (rest.length === all.length && all.every((p, i) => rest[i].sides === p.sides)) {
+    return all.map((p, i) => ({ sides: p.sides, total: p.count, left: Math.min(p.count, rest[i].count) }));
+  }
+  const unused = new Map<number, number>();
+  for (const p of rest) unused.set(p.sides, (unused.get(p.sides) ?? 0) + p.count);
+  return all.map((p) => {
+    const left = Math.min(p.count, unused.get(p.sides) ?? 0);
+    unused.set(p.sides, (unused.get(p.sides) ?? 0) - left);
+    return { sides: p.sides, total: p.count, left };
+  });
 }
 
-// The "remaining" text after spending one die of this size.
-export function spendHitDie(total: string, remaining: string, sides: number): string {
+// The "remaining" text with one pool's unspent count changed.
+export function setHitDiceLeft(total: string, remaining: string, pool: number, left: number): string {
   return formatHitDicePools(
-    hitDiceStatus(total, remaining).map((s) => ({ sides: s.sides, count: s.sides === sides ? Math.max(0, s.left - 1) : s.left }))
+    hitDiceStatus(total, remaining).map((s, i) => ({
+      sides: s.sides,
+      count: i === pool ? Math.max(0, Math.min(s.total, left)) : s.left,
+    }))
   );
 }
 
