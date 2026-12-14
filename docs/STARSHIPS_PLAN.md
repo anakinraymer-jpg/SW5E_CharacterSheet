@@ -40,5 +40,27 @@ Done when: an existing saved character opens unchanged and can take a rank.
 - Galaxy map: travel time (region table x hyperdrive class) and fuel. Blocked from public release until the map data is replaced or permitted.
 - 3D battle map: read size, speed, turning, weapons and shields from the ship export.
 
+## Next session: stage 3 in detail
+
+Data (details and known defects in `STARSHIP_RULES_NOTES.md` section 4):
+- 257 entries from `starshipModification` (Universal, Engineering, Suite, Operation, Weapon; grades 0-5). Add them to `gen-starships.mjs` as their own data file and load it on demand; it is large.
+- 132 have structured prerequisites; 24 state them only in `content`. Ability minimums also hide in `content`.
+- Effects are prose. Hand-write an effects table only for those that change a number on the sheet: ability up/down families, speed, turning, hardpoints, hyperdrive slot and navcomputer, fuel and cargo, Droid Brain actions.
+
+Build:
+1. Installed list on `Starship` (optional field, so stage 1-2 ships still load), with a searchable picker.
+2. Slot and suite counts. Each modification uses 1 slot; suites also count against the maximum. Over capacity warns (+50% cost and +2 or +1 DC per extra slot), never blocks.
+3. Repeats: Engineering and Weapon any number; Operation and Universal once; Suite up to 10, Small or larger.
+4. Stock and role-granted modifications are free: no cost; tier-granted ones also use no slot or suite.
+5. Hardpoints: count the weapons against hardpoint modifications and warn when there are too many. Turret mounting is its own modification.
+6. Hyperdrive needs a Hyperdrive Slot modification: warn.
+7. Cost, build time and install DC (tables in the notes, section 2 and 4).
+
+Done when: a tier 0 Medium ship built like the rules' Millennium Falcon example matches its numbers.
+
+Working notes:
+- Rules text is re-downloaded from `/api/starshipRule` (ch. 4 covers modifications).
+- Vite often serves a stale module after several edits: `touch` the changed files and reload.
+
 ## Left out of the first build
 Space stations, NPC ship stat blocks (missing from the source), custom starting gear variants.
