@@ -1,4 +1,6 @@
 // Starship rules (stage 1): derived numbers, damage, dice and rests. No React here.
+import { modEffects, type ShipMod } from "./shipMods";
+
 // Role stats and feature text come from data/starships.ts; the size tables below are from the
 // Starships of the Galaxy chapters (see docs/STARSHIP_RULES_NOTES.md).
 
@@ -66,6 +68,9 @@ export interface Starship {
   weapons: ShipWeapon[];
   powerDice: Partial<Record<PowerStore, number>>; // dice held in each capacitor
   gunnerProficiency: number; // 0 without a deployment rank
+  // Stage 3
+  mods: ShipMod[];
+  selfInstall?: boolean; // the crew does the work, at half cost
 }
 
 export interface ShipWeapon {
@@ -239,6 +244,7 @@ export function newStarship(): Starship {
     weapons: [],
     powerDice: {},
     gunnerProficiency: 0,
+    mods: [],
   };
 }
 
@@ -258,6 +264,7 @@ export function normalizeStarship(raw: Partial<Starship>): Starship {
     conditions: Array.isArray(ship.conditions) ? ship.conditions : [],
     weapons: Array.isArray(ship.weapons) ? ship.weapons : [],
     powerDice: { ...ship.powerDice },
+    mods: Array.isArray(ship.mods) ? ship.mods : [],
   };
 }
 
@@ -266,18 +273,19 @@ export function shipStats(ship: Starship, sizes: ShipSizeData[]) {
   const data = sizes.find((s) => s.name === ship.size)!;
   const role = data.roles.find((r) => r.name === ship.role) ?? data.roles[0];
 
+  const effects = modEffects(ship.mods, ship.armor);
   const scores = {} as Record<ShipAbility, number>;
   for (const a of SHIP_ABILITIES) {
     const before = ship.baseScores[a] + (size.adjust[a] ?? 0) + (role.bonus[a] ?? 0);
-    const cap = a === size.capAbility ? size.cap : 20;
-    scores[a] = Math.max(before, Math.min(cap, before + ship.increases[a]));
+    const cap = (a === size.capAbility ? size.cap : 20) + effects.caps[a];
+    scores[a] = Math.max(before, Math.min(cap, before + ship.increases[a] + effects.scores[a])) - effects.penalties[a];
   }
   const mods = {} as Record<ShipAbility, number>;
   for (const a of SHIP_ABILITIES) mods[a] = shipMod(scores[a]);
 
   const saves = [...size.fixedSaves, ...ship.saveChoice.filter((a) => size.saveOptions.includes(a)).slice(0, size.savePicks)];
   const armor = ARMOR_STATS[ship.armor];
-  const ac = 10 + Math.min(mods.dex, armor.maxDex) + TIER_AC[ship.tier];
+  const ac = 10 + Math.min(mods.dex, armor.maxDex) + TIER_AC[ship.tier] + effects.ac;
 
   const diceCount = size.dice + ship.tier * size.perTier;
   const bonus: Required<RoleBonus> = { attack: 0, damage: 0, fly: 0, turn: 0, regenTimes: 1, hullPerDie: 0, fuelTimes: 1 };
@@ -297,9 +305,10 @@ export function shipStats(ship: Starship, sizes: ShipSizeData[]) {
   const shield = ship.shields === "None" ? null : SHIELD_STATS[ship.shields];
   const shieldMax = shield ? half(times(dieTotal(ship.shieldRolled, mods.str), shield.capacity)) : 0;
   const shieldRegen = shield ? half(times(size.die, shield.regen) * bonus.regenTimes) : 0;
-  const fly = role.fly + bonus.fly;
-  const fuelMax = size.fuel * bonus.fuelTimes;
-  const intMod = mods.int;
+  const fly = Math.max(0, role.fly + bonus.fly + effects.fly);
+  const fuelMax = Math.floor(size.fuel * bonus.fuelTimes * (1 + effects.tankFraction));
+  const cargoTons = Number(size.cargo.replace(/[^0-9]/g, ""));
+  const crew = size.crew ? size.crew[clamp(mods.int + 2, 0, size.crew.length - 1)] : null;
 
   return {
     size,
@@ -309,7 +318,7 @@ export function shipStats(ship: Starship, sizes: ShipSizeData[]) {
     mods,
     saves,
     ac,
-    damageReduction: armor.reduction,
+    damageReduction: effects.damageReduction ?? armor.reduction,
     armorNote: armor.note,
     die: size.die,
     diceCount,
@@ -321,7 +330,7 @@ export function shipStats(ship: Starship, sizes: ShipSizeData[]) {
     hullDiceLeft: clamp(diceCount - ship.hullDiceSpent, 0, diceCount),
     shieldDiceLeft: shield ? clamp(diceCount - ship.shieldDiceSpent, 0, diceCount) : 0,
     fly,
-    turn: role.turn + bonus.turn,
+    turn: Math.max(0, role.turn + bonus.turn + effects.turn),
     attackBonus: bonus.attack,
     damageBonus: bonus.damage,
     reactorName,
@@ -332,9 +341,13 @@ export function shipStats(ship: Starship, sizes: ShipSizeData[]) {
     powerDie: POWER_DIE[ship.tier],
     fuelMax,
     fuel: clamp(ship.fuel ?? fuelMax, 0, fuelMax),
-    modSlots: size.modSlots,
+    modSlots: size.modSlots + effects.slots,
+    modsUsed: ship.mods.filter((m) => m.source !== "granted").length,
+    suitesUsed: ship.mods.filter((m) => m.source !== "granted" && m.type === "Suite").length,
     maxSuites: Math.max(0, size.maxSuites(mods.con)),
-    minimumCrew: size.crew ? size.crew[clamp(intMod + 2, 0, size.crew.length - 1)] : null,
+    minimumCrew: effects.droidBrain ? 0 : crew && Math.max(1, Math.floor(crew / effects.crewDivisor)),
+    cargo: cargoTons ? `${(cargoTons * effects.cargoTimes).toLocaleString("en-US")} tons` : size.cargo,
+    reserveFuel: size.fuel * 5 * effects.reserveTanks,
     increasePointsUsed: SHIP_ABILITIES.reduce((sum, a) => sum + ship.increases[a], 0),
     increasePoints: ship.tier * 2,
     refitCost: ship.hullDiceSpent * 100 * size.costMultiplier,

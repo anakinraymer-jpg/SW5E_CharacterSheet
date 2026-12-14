@@ -1,6 +1,6 @@
 # Starship sheets: build plan
 
-Rules reference: `STARSHIP_RULES_NOTES.md`. Status: stages 1 and 2 built (2026-12-14). Both are deployed. Stage 3 (modifications) is next.
+Rules reference: `STARSHIP_RULES_NOTES.md`. Status: stages 1-3 built (2026-12-14). Stages 1 and 2 are deployed; stage 3 is not yet.
 
 ## Shape
 - The ship is its own page inside a character's sheet (the user's choice), stored as `character.starship`. A crew shares one ship, kept on one character.
@@ -40,7 +40,7 @@ Done when: an existing saved character opens unchanged and can take a rank.
 - Galaxy map: travel time (region table x hyperdrive class) and fuel. Blocked from public release until the map data is replaced or permitted.
 - 3D battle map: read size, speed, turning, weapons and shields from the ship export.
 
-## Next session: stage 3 in detail
+## Stage 3 as planned (built)
 
 Data (details and known defects in `STARSHIP_RULES_NOTES.md` section 4):
 - 257 entries from `starshipModification` (Universal, Engineering, Suite, Operation, Weapon; grades 0-5). Add them to `gen-starships.mjs` as their own data file and load it on demand; it is large.

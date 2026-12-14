@@ -27,6 +27,7 @@ import {
 import { downloadJson } from "../storage";
 import NumberInput from "./NumberInput";
 import { ShipEquipment, ShipWeapons } from "./ShipArmament";
+import ShipModifications from "./ShipModifications";
 
 interface Props {
   starship: Starship | undefined;
@@ -142,9 +143,13 @@ export default function StarshipPage({ starship, onChange }: Props) {
         <ShipEquipment ship={ship} stats={stats} onChange={onChange} />
       </Block>
 
+      <Block title="Modifications">
+        <ShipModifications ship={ship} stats={stats} onChange={onChange} />
+      </Block>
+
       <Block title="Abilities and saves">
         <p className="section-hint">
-          Assign {STANDARD_ARRAY.join(", ")} (or your point buy). Size and role are added for you. Tier increases used:{" "}
+          Assign {STANDARD_ARRAY.join(", ")} (or your point buy). Size, role and modifications are added for you. Tier increases used:{" "}
           {stats.increasePointsUsed} of {stats.increasePoints}
           {stats.increasePointsUsed > stats.increasePoints ? " (too many)" : ""}.
         </p>
@@ -193,10 +198,11 @@ export default function StarshipPage({ starship, onChange }: Props) {
         <dl className="ship-specs">
           <Spec label="Hull and shield dice" value={`${stats.diceCount}d${stats.die}`} />
           <Spec label="Power die" value={stats.powerDie} />
-          <Spec label="Modification slots" value={String(stats.modSlots)} />
-          <Spec label="Maximum suites" value={String(stats.maxSuites)} />
-          <Spec label="Minimum crew" value={stats.minimumCrew === null ? "Pilot only" : stats.minimumCrew.toLocaleString()} />
-          <Spec label="Cargo" value={stats.size.cargo} />
+          <Spec label="Modification slots" value={`${stats.modsUsed} of ${stats.modSlots}`} />
+          <Spec label="Suites" value={`${stats.suitesUsed} of ${stats.maxSuites}`} />
+          <Spec label="Minimum crew" value={stats.minimumCrew === null ? "Pilot only" : stats.minimumCrew === 0 ? "None (droid)" : stats.minimumCrew.toLocaleString()} />
+          <Spec label="Cargo" value={stats.cargo} />
+          {stats.reserveFuel > 0 && <Spec label="Reserve fuel (Fuel Storage)" value={`${stats.reserveFuel.toLocaleString()} units`} />}
           <Spec label="Fuel cost per unit" value={`${stats.size.fuelCost.toLocaleString()} cr`} />
         </dl>
         <div className="field-grid">

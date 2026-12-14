@@ -13,6 +13,7 @@ import {
   type Starship,
 } from "../starship";
 import { addWeapon, ammoCapacity, ammoFor, weaponCatalog, weaponNumbers, type ShipWeaponData } from "../shipWeapons";
+import { countMods } from "../shipMods";
 import NumberInput from "./NumberInput";
 
 interface Props {
@@ -74,8 +75,11 @@ export function ShipEquipment({ ship, stats, onChange }: Props) {
         </div>
       </div>
       <p className="section-hint">
-        Fuel use x{stats.reactor.fuelUse}. {ship.hyperdrive && `Hyperspace travel takes the base time x${ship.hyperdrive}. A hyperdrive needs a Hyperdrive Slot modification.`}
+        Fuel use x{stats.reactor.fuelUse}. {ship.hyperdrive && `Hyperspace travel takes the base time x${ship.hyperdrive}.`}
       </p>
+      {ship.hyperdrive && !ship.mods.some((m) => m.name === "Hyperdrive Slot") && (
+        <p className="ship-alert">No Hyperdrive Slot modification installed.</p>
+      )}
 
       <h3 className="ship-subheading">
         Power dice ({stats.powerDie === "1" ? "each worth 1" : stats.powerDie})
@@ -110,6 +114,9 @@ export function ShipEquipment({ ship, stats, onChange }: Props) {
 export function ShipWeapons({ ship, stats, onChange }: Props) {
   const catalog = weaponCatalog(ship);
   const categories = [...new Set(catalog.map((w) => w.category))];
+  const hardpoints = countMods(ship.mods, "Hardpoint");
+  const turretMounts = countMods(ship.mods, "Turret Mounting");
+  const turrets = ship.weapons.filter((w) => w.mount === "Turret").length;
   const patch = (id: string, change: Partial<ShipWeapon>) =>
     onChange({ ...ship, weapons: ship.weapons.map((w) => (w.id === id ? { ...w, ...change } : w)) });
   const remove = (id: string) => onChange({ ...ship, weapons: ship.weapons.filter((w) => w.id !== id) });
@@ -122,8 +129,11 @@ export function ShipWeapons({ ship, stats, onChange }: Props) {
       </div>
       <p className="section-hint">
         Up to {stats.fireActions} Fire {stats.fireActions === 1 ? "action" : "actions"} per round, normally one per weapon.
-        Each weapon needs a hardpoint (a modification that takes 1 slot). A turret mounting takes another.
+        Each weapon needs a hardpoint (a modification that takes 1 slot). A turret mounting takes another. Installed:{" "}
+        {hardpoints} {hardpoints === 1 ? "Hardpoint" : "Hardpoints"}, {turretMounts} turret {turretMounts === 1 ? "mounting" : "mountings"}.
       </p>
+      {ship.weapons.length > hardpoints && <p className="ship-alert">More weapons than Hardpoints. Add one under Modifications.</p>}
+      {turrets > turretMounts && <p className="ship-alert">More turrets than Turret Mounting modifications.</p>}
 
       {ship.weapons.map((w) => {
         const data = catalog.find((d) => d.name === w.name);
